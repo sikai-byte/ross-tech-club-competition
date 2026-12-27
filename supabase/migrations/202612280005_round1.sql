@@ -163,7 +163,8 @@ begin
           where a.event_id = p_event and paper.team_id = t.id), '[]')
         ) order by t.team_number) from public.teams t where t.event_id = p_event
           and (t.status in ('registered', 'locked') or exists (select 1 from public.round1_submissions s
-            where s.event_id = p_event and s.team_id = t.id))), '[]')
+            where s.event_id = p_event and s.team_id = t.id)
+            or exists (select 1 from public.round1_selections f where f.event_id = p_event and f.team_id = t.id))), '[]')
       );
     else return null;
   end case;

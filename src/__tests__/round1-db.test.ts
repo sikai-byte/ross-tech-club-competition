@@ -105,6 +105,23 @@ it("allows judging to open after a team with an expired assignment withdraws", a
   await expect(read("judge", judge)).resolves.toEqual([]);
 });
 
+it("keeps a withdrawn draft finalist without a paper visible so it can be removed before publication", async () => {
+  const team = await registeredTeam("Withdrawn without paper");
+  await mutate("configure", { due: future() });
+  await mutate("rubric", { weights: [25, 25, 25, 15, 10] });
+  await closeSubmissions();
+  await mutate("open");
+  await mutate("select", { team: team.id });
+  await db.rpc(organizer, "organizer_withdraw_team", team.id, "Team withdrew");
+  await expect(read<Deliberation>("organizer")).resolves.toMatchObject({
+    teams: [{ id: team.id, selected: true, confirmed: false, versions: [] }],
+  });
+  await expect(mutate("publish", { reason: "Approved list" })).rejects.toThrow(/Remove ineligible teams/);
+  await mutate("unselect", { team: team.id });
+  await mutate("publish", { reason: "Approved list" });
+  await expect(read("finalists", null)).resolves.toEqual([]);
+});
+
 it("limits each judge to their own frozen anonymous assignments, notes and scores", async () => {
   const team = await registeredTeam("Private identity");
   const unassigned = await registeredTeam("Unassigned identity");
