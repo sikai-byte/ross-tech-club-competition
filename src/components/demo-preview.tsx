@@ -295,7 +295,15 @@ export function DemoPreview() {
                   </p>
                 </li>
                 <li className="rounded-lg bg-surface-muted p-3">
-                  <p className="font-semibold text-ross-navy">In-Person Kickoff (Ross R1210)</p>
+                  <p className="font-semibold text-ross-navy">Registration Closes</p>
+                  <p className="mt-0.5 font-mono text-xs tabular-nums text-ink-muted">
+                    Thu Jan 21, 2027 · 11:59 PM ET
+                  </p>
+                </li>
+                <li className="rounded-lg bg-surface-muted p-3">
+                  <p className="font-semibold text-ross-navy">
+                    In-Person Kickoff &amp; Round 1 Prompt Release
+                  </p>
                   <p className="mt-0.5 font-mono text-xs tabular-nums text-ink-muted">
                     Fri Jan 22, 2027 · 3:00–4:00 PM ET
                   </p>

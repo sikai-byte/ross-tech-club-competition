@@ -8,11 +8,11 @@ type ReleaseStage = "before_r1" | "r1_open" | "r2_open";
 const STAGE_MAP: Record<ReleaseStage, { label: string; simulatedClock: string }> = {
   before_r1: {
     label: "Before Round 1 Release",
-    simulatedClock: "Thu Jan 21, 2027 · 6:00 PM ET",
+    simulatedClock: "Thu Jan 21, 2027 · 11:59 PM ET (Registration Closes)",
   },
   r1_open: {
     label: "Round 1 Open (Round 2 Locked)",
-    simulatedClock: "Fri Jan 22, 2027 · 4:15 PM ET",
+    simulatedClock: "Fri Jan 22, 2027 · 3:15 PM ET",
   },
   r2_open: {
     label: "Round 1 & Round 2 Open",
@@ -103,7 +103,7 @@ export function DemoPromptsTab() {
           </div>
 
           <p className="mt-2 font-mono text-xs tabular-nums text-ink-muted">
-            Release time: Fri Jan 22, 2027 · 4:00 PM ET
+            Release time: Fri Jan 22, 2027 · 3:00 PM ET
           </p>
 
           {r1Unlocked ? (
@@ -137,7 +137,7 @@ export function DemoPromptsTab() {
                 Unlocks automatically in
               </p>
               <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-ross-navy">
-                00d : 22h : 00m
+                00d : 15h : 01m
               </p>
               <p className="mt-2 text-xs text-ink-muted">
                 Prompt text and attachments are withheld server-side until kickoff release.
@@ -213,7 +213,7 @@ export function DemoPromptsTab() {
                 Unlocks automatically in
               </p>
               <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-ross-navy">
-                {stage === "before_r1" ? "17d : 15h : 00m" : "16d : 16h : 45m"}
+                {stage === "before_r1" ? "17d : 09h : 01m" : "16d : 17h : 45m"}
               </p>
               <p className="mt-2 text-xs text-ink-muted">
                 Restricted to advancing finalist teams and unlocked on schedule by server-side RLS.

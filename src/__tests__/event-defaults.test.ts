@@ -48,8 +48,9 @@ describe("Public Event Defaults & Feature Flags (R0 Guardrails)", () => {
     ];
 
     const visible = filterApprovedMilestones(withDraft);
-    expect(visible.length).toBe(3);
+    expect(visible.length).toBe(4);
     expect(visible.every((m) => m.publicationStatus === "approved")).toBe(true);
+    expect(APPROVED_EVENT_DEFAULTS.registrationCloseAt).toBe("2027-01-21T23:59:00-05:00");
   });
 
   it("publishes Cognition as confirmed technology partner and never hardcodes Paradromics as title sponsor", () => {
