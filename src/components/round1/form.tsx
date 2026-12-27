@@ -37,7 +37,7 @@ export function Round1Form({ role, action, children, className }: {
     }
   }
 
-  return <form onSubmit={submit} className={className}>
+  return <form method="post" onSubmit={submit} className={className}>
     <fieldset disabled={pending} className="min-w-0 space-y-3">{children}</fieldset>
     <p role={failed ? "alert" : "status"} className={`mt-1 text-sm ${failed ? "font-semibold text-red-800" : "text-ink-muted"}`}>
       {pending ? "Saving…" : message}
