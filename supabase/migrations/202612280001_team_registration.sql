@@ -7,6 +7,12 @@ alter table public.events add column last_team_number integer not null default 0
 -- Invitations sent from the team finder keep the invitee's address private from the captain.
 alter table public.team_invitations add column via_directory boolean not null default false;
 
+-- An address the captain typed never conflicts with one the captain cannot see.
+drop index public.idx_team_invitations_pending_unique;
+create unique index idx_team_invitations_pending_unique
+  on public.team_invitations (team_id, invitee_email, ((direction = 'team_invite' and not via_directory)))
+  where status = 'pending';
+
 -- Team-finder publication choices. The opt-in itself is profiles.discoverable_opt_in.
 create table public.directory_listings (
   user_id uuid primary key references public.profiles(id) on delete cascade,
@@ -406,8 +412,11 @@ begin
   values (p_team.event_id, p_team.id, p_user_id);
   update public.team_invitations
      set status = 'revoked', responded_at = now()
-   where event_id = p_team.event_id and status = 'pending' and direction = 'join_request'
-     and initiated_by = p_user_id;
+   where event_id = p_team.event_id and status = 'pending'
+     and ((direction = 'join_request' and initiated_by = p_user_id)
+       or (team_id = p_team.id
+         and (invitee_user_id = p_user_id
+           or invitee_email = (select email from public.profiles where id = p_user_id))));
 end;
 $$;
 
@@ -587,7 +596,8 @@ begin
   update public.team_invitations set status = 'expired'
    where team_id = p_team_id and invitee_email = v_email::citext and status = 'pending' and expires_at <= now();
   if exists (select 1 from public.team_invitations
-              where team_id = p_team_id and invitee_email = v_email::citext and status = 'pending') then
+              where team_id = p_team_id and invitee_email = v_email::citext and status = 'pending'
+                and (direction = 'team_invite' and not via_directory) = (p_user_id is null)) then
     raise exception 'There is already a pending invitation or join request for that student.';
   end if;
   insert into public.team_invitations

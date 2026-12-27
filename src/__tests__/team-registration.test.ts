@@ -586,6 +586,53 @@ describe("P0.3 team finder and privacy", () => {
     expect(JSON.stringify(await workspace(captain))).not.toContain("@");
   });
 
+  it("does not confirm a hidden student's email when the captain types it", async () => {
+    const captain = await db.student();
+    const listed = await db.student({ name: "From Finder" });
+    const applicant = await db.student({ name: "Applicant" });
+    const teamId = await db.rpc<string>(captain, "create_team", EVENT_ID, "Guess");
+    await db.rpc(captain, "update_team_listing", teamId, "Guess", true, "", "");
+    await db.rpc(listed, "set_directory_listing", EVENT_ID, true, false, false, null);
+    await db.rpc(captain, "invite_to_team", teamId, null, listed.id);
+    await db.rpc(applicant, "request_to_join", teamId);
+
+    await db.rpc(captain, "invite_to_team", teamId, listed.email, null);
+    await db.rpc(captain, "invite_to_team", teamId, applicant.email, null);
+
+    const { pending } = (await workspace(captain)).team!;
+    expect(pending.map((p) => [p.name, p.email])).toEqual([
+      ["From Finder", null],
+      ["Applicant", null],
+      [null, listed.email],
+      [null, applicant.email],
+    ]);
+    await expect(
+      db.rpc(captain, "invite_to_team", teamId, listed.email, null)
+    ).rejects.toThrow(/already a pending/);
+    await expect(
+      db.rpc(captain, "invite_to_team", teamId, null, listed.id)
+    ).rejects.toThrow(/already a pending/);
+
+    const [invitation] = (await workspace(listed)).invitations;
+    await db.rpc(listed, "respond_to_invitation", invitation!.id, true);
+    expect((await workspace(captain)).team!.pending.map((p) => p.email)).toEqual([
+      null,
+      applicant.email,
+    ]);
+  });
+
+  it("does not confirm which finder student owns an email the captain typed", async () => {
+    const captain = await db.student();
+    const listed = await db.student();
+    const teamId = await db.rpc<string>(captain, "create_team", EVENT_ID, "Reverse");
+    await db.rpc(listed, "set_directory_listing", EVENT_ID, true, false, false, null);
+    await db.rpc(captain, "invite_to_team", teamId, listed.email, null);
+
+    await db.rpc(captain, "invite_to_team", teamId, null, listed.id);
+
+    expect((await workspace(captain)).team!.pending).toHaveLength(2);
+  });
+
   it("accepts only @umich.edu invitations, including for students who have not signed in yet", async () => {
     const captain = await db.student();
     const teamId = await db.rpc<string>(captain, "create_team", EVENT_ID, "Early");
