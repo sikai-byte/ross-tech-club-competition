@@ -84,7 +84,7 @@ export function ProfileForm({ profile, onboarding, synthetic }: {
   }
 
   return (
-    <form onSubmit={saveProfile} className="max-w-3xl space-y-7 rounded-xl border border-surface-border bg-white p-5 shadow-card sm:p-7">
+    <form method="post" onSubmit={saveProfile} className="max-w-3xl space-y-7 rounded-xl border border-surface-border bg-white p-5 shadow-card sm:p-7">
       <fieldset className="space-y-4" disabled={submitting}>
         <legend className="mb-1 text-lg font-bold text-ross-navy">Name and degree program</legend>
         <div>
