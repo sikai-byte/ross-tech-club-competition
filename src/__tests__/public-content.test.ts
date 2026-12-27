@@ -61,6 +61,7 @@ describe("public event content", () => {
 
   it("selects current records and ignores draft rows even if a database client returns them", async () => {
     const filter = vi.fn();
+    const select = vi.fn();
     const published = { ...event, prizeCopy: "Updated prize wording" };
     const draft = {
       name: event.name, termLabel: event.termLabel, tagline: "Upcoming headline",
@@ -77,7 +78,8 @@ describe("public event content", () => {
     createClient.mockResolvedValue({ from: (table: string) => {
       const result = rows[table];
       const query = Object.assign(Promise.resolve(result), {
-        select: () => query, order: () => query, maybeSingle: () => Promise.resolve(result),
+        select: (columns: string) => { select(table, columns); return query; },
+        order: () => query, maybeSingle: () => Promise.resolve(result),
         eq: (field: string, value: string) => { filter(table, field, value); return query; },
       });
       return query;
@@ -93,12 +95,18 @@ describe("public event content", () => {
     expect(await getOrganizerEventContent()).toEqual({ ...bundle, event: published, eventDraft: draft });
     expect(filter).not.toHaveBeenCalledWith("faq_items", "publication_status", "approved");
 
-    vi.stubEnv("NEXT_PUBLIC_FEATURE_RESOURCES", "true");
     try {
-      const kickoffLockedAt = "2027-01-20T17:00:00Z";
-      rows.events = { data: toDatabaseFields({ ...published, kickoffLockedAt }) };
-      expect(await getOrganizerEventContent()).toMatchObject({ kickoffLockedAt });
-      expect((await getPublicEventContent())?.event).not.toHaveProperty("kickoffLockedAt");
+      const kickoffLockedAt = "2027-01-20T17:00:00.527631Z";
+      rows.events = { data: toDatabaseFields({ ...published, registrationCloseAt: kickoffLockedAt, kickoffLockedAt }) };
+      for (const flag of ["false", "true"]) {
+        vi.stubEnv("NEXT_PUBLIC_FEATURE_RESOURCES", flag);
+        select.mockClear();
+        expect(await getOrganizerEventContent()).toMatchObject({ kickoffLockedAt, event: { registrationCloseAt: kickoffLockedAt } });
+        expect(select).toHaveBeenCalledWith("events", expect.stringContaining("kickoff_locked_at"));
+        select.mockClear();
+        expect((await getPublicEventContent())?.event).not.toHaveProperty("kickoffLockedAt");
+        expect(select).not.toHaveBeenCalledWith("events", expect.stringContaining("kickoff_locked_at"));
+      }
     } finally {
       vi.unstubAllEnvs();
     }

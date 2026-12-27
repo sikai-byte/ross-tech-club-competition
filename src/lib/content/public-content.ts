@@ -10,7 +10,6 @@ import {
   filterApprovedPublicAnnouncements,
   filterApprovedSponsors,
 } from "@/lib/config/event-defaults";
-import { getFeatureFlags } from "@/lib/config/feature-flags";
 import { eventCopySchema, type EventCopy } from "@/lib/content/validation";
 import type {
   CompetitionEvent, EventAnnouncement, EventFaqItem, EventMilestone, EventSponsor,
@@ -27,7 +26,7 @@ export interface EventContent {
   announcements: EventAnnouncement[];
 }
 
-type RegistrationLock = { kickoffLockedAt?: string | null };
+type RegistrationLock = { kickoffLockedAt?: string };
 
 export interface OrganizerEventContent extends EventContent, RegistrationLock {
   eventDraft: EventCopy | null;
@@ -73,10 +72,9 @@ export function selectPublishedContent(content: EventContent): EventContent | nu
 }
 
 async function loadContent(client: Client, eventId: string, publicOnly: boolean): Promise<(EventContent & RegistrationLock) | null> {
-  const includeKickoff = !publicOnly && getFeatureFlags().participantResourcesEnabled;
   const eventColumns = "id,slug,name,term_label,tagline,hero_summary,timezone,registration_open_at,registration_close_at,max_registered_participants,waitlist_enabled,registration_enabled,prize_copy,contact_emails,maizepages_url,status";
   const events = client.from("events");
-  const eventQuery = (includeKickoff ? events.select(`${eventColumns},kickoff_locked_at`) : events.select(eventColumns))
+  const eventQuery = (publicOnly ? events.select(eventColumns) : events.select(`${eventColumns},kickoff_locked_at`))
     .eq("id", eventId);
   const event = await (publicOnly ? eventQuery.eq("status", "published") : eventQuery).maybeSingle();
   if (event.error) throw new Error("Could not load event.");
@@ -104,10 +102,10 @@ async function loadContent(client: Client, eventId: string, publicOnly: boolean)
 
   if (m.error || s.error || f.error || a.error) throw new Error("Could not load event content.");
 
-  const { kickoffLockedAt, ...competitionEvent } = fromDatabaseFields<CompetitionEvent & RegistrationLock>(event.data);
+  const { kickoffLockedAt, ...competitionEvent } = fromDatabaseFields<CompetitionEvent & { kickoffLockedAt?: string | null }>(event.data);
   return {
     event: competitionEvent,
-    ...(includeKickoff ? { kickoffLockedAt: kickoffLockedAt ?? null } : {}),
+    ...(!publicOnly && kickoffLockedAt ? { kickoffLockedAt } : {}),
     milestones: (m.data ?? []).map(fromDatabaseFields<EventMilestone>),
     sponsors: (s.data ?? []).map(fromDatabaseFields<EventSponsor>),
     faqs: (f.data ?? []).map(fromDatabaseFields<EventFaqItem>),

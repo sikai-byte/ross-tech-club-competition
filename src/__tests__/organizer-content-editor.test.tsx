@@ -10,7 +10,7 @@ afterEach(() => {
 
 it("shows the locked registration window from live settings and leaves it out of published copy", async () => {
   const preview = getPreviewContent();
-  const kickoffLockedAt = "2027-01-20T17:00:00Z";
+  const kickoffLockedAt = "2027-01-20T17:00:00.527631Z";
   const content = {
     ...preview,
     kickoffLockedAt,
