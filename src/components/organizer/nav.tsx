@@ -13,9 +13,10 @@ const NAV = [
   ["/organizer/content", "Content"],
 ] as const;
 
-export function OrganizerNav({ kickoff = false }: { kickoff?: boolean }) {
+export function OrganizerNav({ kickoff = false, round1 = false }: { kickoff?: boolean; round1?: boolean }) {
   const pathname = usePathname();
-  const entries = kickoff ? [...NAV, ["/organizer/kickoff", "Kickoff"]] : NAV;
+  const entries = [...NAV, ...(kickoff ? [["/organizer/kickoff", "Kickoff"]] : []),
+    ...(round1 ? [["/organizer/round1", "Round 1"]] : [])];
 
   return (
     <nav aria-label="Organizer navigation" className="flex gap-4 overflow-x-auto pb-2 text-sm font-medium">

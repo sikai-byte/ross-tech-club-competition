@@ -7,6 +7,7 @@ export const dynamic = "force-dynamic";
 
 export default async function OrganizerLayout({ children }: { children: React.ReactNode }) {
   const { ctx } = await requireOrganizer();
+  const flags = getFeatureFlags();
 
   return (
     <div className="min-h-screen bg-surface-muted">
@@ -18,7 +19,7 @@ export default async function OrganizerLayout({ children }: { children: React.Re
             </p>
             <p className="break-all text-xs text-white/80">{ctx.email}</p>
           </div>
-          <OrganizerNav kickoff={getFeatureFlags().participantResourcesEnabled} />
+          <OrganizerNav kickoff={flags.participantResourcesEnabled} round1={flags.round1SubmissionsEnabled} />
         </div>
       </header>
       <main id="main-content" className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
