@@ -498,6 +498,71 @@ describe("P0.3 acceptance: organizer override", () => {
   });
 });
 
+describe("P0.3 with the organizer dashboard's team actions", () => {
+  const setStatus = (reviewer: Student, teamId: string, action: string) =>
+    db.rpc(reviewer, "organizer_set_team_status", teamId, action, "Reason", false);
+
+  it("frees the members of a team the dashboard withdraws", async () => {
+    const team = await db.team(["mba", "mba", "mba"]);
+    const [mate, third] = team.others as [Student, Student];
+    const invitee = await db.student();
+    await db.invite(team.captain, team.id, invitee);
+    await setStatus(await organizer(), team.id, "withdraw");
+
+    expect((await workspace(team.captain)).team).toBeNull();
+    expect(await statusOf(team.captain)).toBe("Find a team");
+    expect((await workspace(invitee)).invitations).toEqual([]);
+
+    await db.rpc(team.captain, "create_team", EVENT_ID, "Second try");
+    const other = await db.team(["mba"]);
+    await db.rpc(mate, "respond_to_invitation", await db.invite(other.captain, other.id, mate), true);
+    expect((await workspace(mate)).team?.id).toBe(other.id);
+
+    // Reinstating brings back only the people who have not moved on, with a captain.
+    await setStatus(await organizer(), team.id, "return_to_forming");
+    expect((await workspace(third)).team).toMatchObject({ id: team.id, isCaptain: true });
+    expect(await db.teamRow(team.id)).toMatchObject({ status: "forming", size: 1 });
+  });
+
+  it("numbers teams uniquely across both approval paths", async () => {
+    const reviewer = await organizer();
+    const first = await db.team(FOUR_MBAS);
+    await setStatus(reviewer, first.id, "register");
+    const second = await registerTeam();
+    const third = await db.team(FOUR_MBAS);
+    await setStatus(reviewer, third.id, "register");
+
+    expect(await db.teamRow(first.id)).toMatchObject({ status: "registered", team_number: 1 });
+    expect(second.number).toBe(2);
+    expect(await db.teamRow(third.id)).toMatchObject({ status: "registered", team_number: 3 });
+  });
+
+  it("does not exceed capacity when both approval paths run at once", async () => {
+    await setEvent("max_registered_participants = 4");
+    const first = await db.team(FOUR_MBAS);
+    const second = await db.team(FOUR_MBAS);
+    await db.rpc(first.captain, "request_registration", first.id);
+    await db.rpc(second.captain, "request_registration", second.id);
+    const reviewer = await organizer();
+
+    const results = await Promise.allSettled([
+      db.rpc(reviewer, "organizer_approve_team", first.id),
+      setStatus(reviewer, second.id, "register"),
+    ]);
+
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+  });
+
+  it("clears the waitlist mark when the dashboard moves a team on", async () => {
+    await setEvent("max_registered_participants = 1, waitlist_enabled = true");
+    const team = await db.team(FOUR_MBAS);
+    await db.rpc(team.captain, "request_registration", team.id);
+    await setStatus(await organizer(), team.id, "return_to_forming");
+
+    expect(await db.teamRow(team.id)).toMatchObject({ status: "forming", waitlisted_at: null });
+  });
+});
+
 describe("P0.3 team finder and privacy", () => {
   it("lists only opted-in students with the fields they agreed to publish", async () => {
     const viewer = await db.student();

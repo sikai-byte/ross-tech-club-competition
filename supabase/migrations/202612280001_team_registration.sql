@@ -131,6 +131,22 @@ after insert or update on public.team_memberships
 deferrable initially deferred
 for each row execute function public.enforce_no_phantom_registered_team();
 
+create or replace function public.clear_stale_waitlist()
+returns trigger
+language plpgsql
+as $$
+begin
+  if new.status <> 'pending_review' then
+    new.waitlisted_at := null;
+  end if;
+  return new;
+end;
+$$;
+
+create trigger trg_teams_clear_waitlist
+before update on public.teams
+for each row execute function public.clear_stale_waitlist();
+
 -- A student cannot change their program once their team has requested registration.
 create or replace function public.enforce_program_frozen_for_submitted_team()
 returns trigger
@@ -164,9 +180,12 @@ for each row execute function public.enforce_program_frozen_for_submitted_team()
 
 create or replace function public.tr_lock_event(p_event_id uuid)
 returns void
-language sql
+language plpgsql
 as $$
-  select pg_advisory_xact_lock(hashtextextended('team-registration:' || p_event_id::text, 0));
+begin
+  -- The same row organizer_set_team_status locks, so decisions from either path serialize.
+  perform 1 from public.events where id = p_event_id for no key update;
+end;
 $$;
 
 create or replace function public.tr_require_participant(p_event_id uuid)
@@ -391,6 +410,50 @@ begin
 end;
 $$;
 
+-- organizer_set_team_status keeps the members of a withdrawn team so it can be reinstated,
+-- but they no longer count as being on a team.
+create or replace function public.tr_on_team(p_event_id uuid, p_user_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.team_memberships m join public.teams t on t.id = m.team_id
+     where m.event_id = p_event_id and m.user_id = p_user_id and m.status = 'accepted'
+       and t.status <> 'withdrawn'
+  );
+$$;
+
+create or replace function public.tr_leave_withdrawn_team(p_event_id uuid, p_user_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_team_id uuid;
+  v_role public.membership_role;
+begin
+  select m.team_id, m.member_role into v_team_id, v_role
+    from public.team_memberships m join public.teams t on t.id = m.team_id
+   where m.event_id = p_event_id and m.user_id = p_user_id and m.status = 'accepted'
+     and t.status = 'withdrawn';
+  if v_team_id is null then
+    return;
+  end if;
+  update public.team_memberships set status = 'left'
+   where team_id = v_team_id and user_id = p_user_id and status = 'accepted';
+  if v_role = 'captain' then
+    update public.team_memberships set member_role = 'captain'
+     where id = (select id from public.team_memberships
+                  where team_id = v_team_id and status = 'accepted'
+                  order by joined_at, user_id limit 1);
+  end if;
+end;
+$$;
+
 create or replace function public.tr_add_member(p_team public.teams, p_user_id uuid)
 returns void
 language plpgsql
@@ -401,13 +464,13 @@ begin
   if p_team.status <> 'forming' then
     raise exception 'This team is no longer accepting members.';
   end if;
-  if exists (select 1 from public.team_memberships
-              where event_id = p_team.event_id and user_id = p_user_id and status = 'accepted') then
+  if public.tr_on_team(p_team.event_id, p_user_id) then
     raise exception 'A participant cannot be an accepted member of more than one team.';
   end if;
   if public.tr_member_count(p_team.id) >= 4 then
     raise exception 'This team is already full (4 of 4 members).';
   end if;
+  perform public.tr_leave_withdrawn_team(p_team.event_id, p_user_id);
   insert into public.team_memberships (event_id, team_id, user_id)
   values (p_team.event_id, p_team.id, p_user_id);
   update public.team_invitations
@@ -513,10 +576,10 @@ begin
   if char_length(trim(coalesce(p_name, ''))) not between 1 and 80 then
     raise exception 'Team name must be between 1 and 80 characters.';
   end if;
-  if exists (select 1 from public.team_memberships
-              where event_id = p_event_id and user_id = v_uid and status = 'accepted') then
+  if public.tr_on_team(p_event_id, v_uid) then
     raise exception 'A participant cannot be an accepted member of more than one team.';
   end if;
+  perform public.tr_leave_withdrawn_team(p_event_id, v_uid);
   insert into public.teams (event_id, name, created_by)
   values (p_event_id, trim(p_name), v_uid)
   returning id into v_team_id;
@@ -630,8 +693,7 @@ begin
   if public.tr_member_count(p_team_id) >= 4 then
     raise exception 'This team is already full (4 of 4 members).';
   end if;
-  if exists (select 1 from public.team_memberships
-              where event_id = v_team.event_id and user_id = v_uid and status = 'accepted') then
+  if public.tr_on_team(v_team.event_id, v_uid) then
     raise exception 'A participant cannot be an accepted member of more than one team.';
   end if;
   select email into v_email from public.profiles where id = v_uid;
@@ -922,8 +984,7 @@ begin
         and exists (select 1 from public.role_assignments r
                      where r.event_id = p_event_id and r.user_id = p.id
                        and r.role = 'participant' and r.revoked_at is null)
-        and not exists (select 1 from public.team_memberships m
-                         where m.event_id = p_event_id and m.user_id = p.id and m.status = 'accepted')
+        and not public.tr_on_team(p_event_id, p.id)
     ),
     'teams', (
       select coalesce(jsonb_agg(jsonb_build_object(
@@ -964,7 +1025,8 @@ begin
   select * into v_profile from public.profiles where id = v_uid;
   select t.* into v_team
     from public.teams t join public.team_memberships m on m.team_id = t.id
-   where m.event_id = p_event_id and m.user_id = v_uid and m.status = 'accepted';
+   where m.event_id = p_event_id and m.user_id = v_uid and m.status = 'accepted'
+     and t.status <> 'withdrawn';
 
   if v_team.id is not null then
     v_is_captain := public.is_team_captain(v_team.id);
@@ -1040,6 +1102,7 @@ begin
       ) order by i.created_at, i.id), '[]'::jsonb)
       from public.team_invitations i join public.teams t on t.id = i.team_id
       where i.event_id = p_event_id and i.status = 'pending' and i.expires_at > now()
+        and t.status = 'forming'
         and (
           (i.direction = 'team_invite' and (i.invitee_user_id = v_uid or i.invitee_email = v_profile.email))
           or (i.direction = 'join_request' and i.initiated_by = v_uid)
