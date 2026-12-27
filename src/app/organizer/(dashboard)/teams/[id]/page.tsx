@@ -16,7 +16,7 @@ import { formatTeamNumber } from "@/lib/domain/eligibility";
 import type { TeamStatus } from "@/lib/domain/types";
 import { loadOrganizerSnapshot } from "@/lib/organizer/data";
 import { requireOrganizer } from "@/lib/organizer/guard";
-import { buildTeams, PROGRAM_LABELS, TEAM_STATUS_LABELS } from "@/lib/organizer/roster";
+import { buildTeams, programLabel, TEAM_STATUS_LABELS } from "@/lib/organizer/roster";
 import { revokeInvitation, setTeamStatus } from "../../../actions";
 
 const TEAM_ACTIONS: Record<TeamStatus, [action: string, label: string][]> = {
@@ -69,11 +69,11 @@ export default async function TeamPage({
             {team.members.map((member) => (
               <li key={member.id} className="py-2">
                 <p className="font-semibold">
-                  {member.full_name || "(no name yet)"} {member.isCaptain && <Badge>Captain</Badge>}
+                  {member.full_name || "(no name yet)"}
                 </p>
                 <p className="break-all text-xs text-ink-muted">{member.email}</p>
                 <p className="text-xs">
-                  {PROGRAM_LABELS[member.program_category ?? "undeclared"]} · Agreement{" "}
+                  {programLabel(member)} · Agreement{" "}
                   {member.acceptedAgreement ? "accepted" : "not accepted"}
                 </p>
               </li>

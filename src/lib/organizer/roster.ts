@@ -16,6 +16,14 @@ export const PROGRAM_LABELS: Record<ProgramCategory | "undeclared", string> = {
   undeclared: "Undeclared",
 };
 
+/** Names the specific one-year master's degree when the student has given it. */
+export function programLabel(profile: Pick<ProfileRow, "program_category" | "program_detail">): string {
+  return (
+    (profile.program_category === "one_year_masters" && profile.program_detail) ||
+    PROGRAM_LABELS[profile.program_category ?? "undeclared"]
+  );
+}
+
 export const TEAM_STATUS_LABELS: Record<TeamStatus | "no_team", string> = {
   forming: "Forming",
   pending_review: "Pending review",
@@ -42,6 +50,7 @@ export interface RosterEntry {
   fullName: string;
   email: string;
   program: ProgramCategory | "undeclared";
+  programLabel: string;
   teamId: string | null;
   teamName: string | null;
   teamNumber: number | null;
@@ -191,6 +200,7 @@ export function buildRoster(snapshot: OrganizerSnapshot, now: Date = new Date())
           fullName: profile.full_name,
           email: profile.email,
           program: profile.program_category ?? "undeclared",
+          programLabel: programLabel(profile),
           teamId: team?.id ?? null,
           teamName: team?.name ?? null,
           teamNumber: team?.team_number ?? null,

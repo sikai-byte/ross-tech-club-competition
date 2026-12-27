@@ -176,6 +176,7 @@ function fixture(): OrganizerSnapshot {
       email: `${id}@umich.edu`,
       full_name: id,
       program_category: "mba",
+      program_detail: null,
       discoverable_opt_in: id === "solo",
     });
     snapshot.roles.push({ user_id: id, role: "participant", granted_at: "2027-01-01", revoked_at: null });
@@ -324,6 +325,46 @@ describe("counts, filters and exports", () => {
     expect(html).toContain("Alpha");
     expect(html).toContain("Bravo");
     for (const name of ["Charlie", "Delta", "Echo"]) expect(html).not.toContain(name);
+  });
+
+  it("names one-year master's degrees and shows no captain label", async () => {
+    signIn(["organizer"], "aal2");
+    const team = fixture().teams[0]!;
+    const profile = (id: string, program_category: string, program_detail: string | null) => ({
+      id,
+      email: `${id}@umich.edu`,
+      full_name: id,
+      program_category,
+      program_detail,
+    });
+    session.from.mockImplementation(
+      tables({
+        teams: [team],
+        profiles: [
+          profile("a", "mba", "Full-Time MBA"),
+          profile("b", "one_year_masters", "Master of Accounting"),
+          profile("c", "one_year_masters", null),
+        ],
+        team_memberships: ["a", "b", "c"].map((id) => ({
+          team_id: team.id,
+          user_id: id,
+          member_role: id === "a" ? "captain" : "member",
+        })),
+      })
+    );
+    const { default: Registered } = await import("@/app/organizer/(dashboard)/registered/page");
+    const { default: Detail } = await import("@/app/organizer/(dashboard)/teams/[id]/page");
+    const pages = [
+      await Registered(),
+      await Detail({ params: Promise.resolve({ id: team.id }), searchParams: Promise.resolve({}) }),
+    ];
+    for (const page of pages) {
+      const html = renderToStaticMarkup(page);
+      expect(html).toContain("Master of Accounting");
+      expect(html).toContain("One-year master&#x27;s");
+      expect(html).not.toContain("Full-Time MBA");
+      expect(html).not.toContain("Captain");
+    }
   });
 
   it("highlights the current organizer tab", async () => {

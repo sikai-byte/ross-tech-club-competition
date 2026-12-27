@@ -22,6 +22,7 @@ export interface ProfileRow {
   email: string;
   full_name: string;
   program_category: ProgramCategory | null;
+  program_detail: string | null;
   discoverable_opt_in: boolean;
 }
 
@@ -95,7 +96,7 @@ export async function loadOrganizerSnapshot(
     fetchAll<ProfileRow>((from, to) =>
       supabase
         .from("profiles")
-        .select("id, email, full_name, program_category, discoverable_opt_in")
+        .select("id, email, full_name, program_category, program_detail, discoverable_opt_in")
         .order("id")
         .range(from, to)
     ),
