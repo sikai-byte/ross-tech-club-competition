@@ -406,7 +406,7 @@ begin
     'error',
     jsonb_build_object(
       'http_code', 403,
-      'message', 'Public sign-up requires an open registration window and a verified @umich.edu email, or an active organizer-issued judge invitation.'
+      'message', 'Sign-up is not available for this email address.'
     )
   );
 end;

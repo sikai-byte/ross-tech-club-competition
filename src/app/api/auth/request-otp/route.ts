@@ -117,12 +117,25 @@ export async function POST(request: Request) {
   });
 
   if (!decision.allowed) {
+    if (
+      decision.code === "unauthorized_domain" ||
+      decision.code === "invitation_expired" ||
+      decision.code === "invitation_revoked"
+    ) {
+      // Return a uniform response without sending an OTP so callers cannot enumerate
+      // whether an external email address has an organizer-issued judge invitation.
+      return NextResponse.json({
+        sent: true,
+        message: "If this address is eligible, a 6-digit verification code has been sent.",
+        expiresInSeconds: 600,
+        resendCooldownSeconds: 60,
+      });
+    }
+
     const status =
       decision.code === "cooldown_active" || decision.code === "rate_limited"
         ? 429
-        : decision.code === "invalid_email"
-          ? 400
-          : 403;
+        : 400;
 
     return NextResponse.json(
       {
@@ -157,6 +170,7 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     sent: true,
+    message: "If this address is eligible, a 6-digit verification code has been sent.",
     expiresInSeconds: 600,
     resendCooldownSeconds: 60,
   });
