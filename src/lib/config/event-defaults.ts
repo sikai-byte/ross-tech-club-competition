@@ -28,7 +28,7 @@ export const APPROVED_EVENT_DEFAULTS: CompetitionEvent = {
   waitlistEnabled: true,
   registrationEnabled: false,
   prizeCopy: "Thousands of dollars in cash prizes",
-  contactEmails: ["sikai@umich.edu", "sajalp@umich.edu"],
+  contactEmails: ["sikai@umich.edu", "sajalp@umich.edu", "rvdiora@umich.edu"],
   maizepagesUrl: null,
   status: "published",
 };

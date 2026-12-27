@@ -33,7 +33,7 @@ begin
     true,
     false,
     'Thousands of dollars in cash prizes',
-    array['sikai@umich.edu', 'sajalp@umich.edu'],
+    array['sikai@umich.edu', 'sajalp@umich.edu', 'rvdiora@umich.edu'],
     null,
     'published'
   ) on conflict (slug) do nothing;

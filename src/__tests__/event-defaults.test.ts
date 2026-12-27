@@ -26,6 +26,7 @@ describe("Public Event Defaults & Feature Flags (R0 Guardrails)", () => {
     expect(APPROVED_EVENT_DEFAULTS.contactEmails).toEqual([
       "sikai@umich.edu",
       "sajalp@umich.edu",
+      "rvdiora@umich.edu",
     ]);
   });
 

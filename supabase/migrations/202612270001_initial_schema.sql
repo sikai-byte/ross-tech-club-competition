@@ -32,7 +32,7 @@ create table public.events (
   waitlist_enabled boolean not null default false,
   registration_enabled boolean not null default false,
   prize_copy text not null default 'Thousands of dollars in cash prizes',
-  contact_emails text[] not null default array['sikai@umich.edu', 'sajalp@umich.edu'],
+  contact_emails text[] not null default array['sikai@umich.edu', 'sajalp@umich.edu', 'rvdiora@umich.edu'],
   maizepages_url text,
   status public.event_status not null default 'draft',
   created_at timestamptz not null default now(),
