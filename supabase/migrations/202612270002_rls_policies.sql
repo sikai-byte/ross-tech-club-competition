@@ -325,6 +325,35 @@ create policy teams_captain_update_forming
   using (status = 'forming' and public.is_team_captain(id))
   with check (status = 'forming' and public.is_team_captain(id));
 
+-- Restrict non-organizer team updates to safe mutable profile fields only.
+create or replace function public.enforce_captain_team_update_columns()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.role() = 'service_role' or public.is_mfa_organizer(old.event_id) then
+    return new;
+  end if;
+
+  if new.event_id is distinct from old.event_id
+     or new.team_number is distinct from old.team_number
+     or new.status is distinct from old.status
+     or new.created_by is distinct from old.created_by
+     or new.registered_at is distinct from old.registered_at
+     or new.locked_at is distinct from old.locked_at then
+    raise exception 'Captains may only update team name, discovery flag, roles_sought, and description';
+  end if;
+
+  return new;
+end;
+$$;
+
+create trigger trg_teams_captain_column_guard
+before update on public.teams
+for each row execute function public.enforce_captain_team_update_columns();
+
 create policy teams_organizer_all
   on public.teams for all
   to authenticated
