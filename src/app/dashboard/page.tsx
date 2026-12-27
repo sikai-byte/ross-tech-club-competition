@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getAuthenticatedContext } from "@/lib/auth/session";
 import { SiteHeader } from "@/components/site-header";
@@ -31,6 +32,13 @@ export default async function DashboardPage() {
           Signed in as <span className="font-mono">{ctx.email}</span> · MFA level:{" "}
           <span className="font-mono uppercase">{ctx.mfaLevel}</span>
         </p>
+        {ctx.roles.includes("organizer") && (
+          <p className="mt-4">
+            <Link href="/organizer" className="text-sm font-semibold text-ross-navy underline">
+              Open the organizer dashboard
+            </Link>
+          </p>
+        )}
         <div className="mt-6 rounded-xl border border-surface-border bg-white p-6 shadow-card">
           {ctx.roles.length === 0 ? (
             <p className="text-sm text-ink-muted">

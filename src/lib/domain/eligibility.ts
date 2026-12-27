@@ -6,6 +6,7 @@ export const MIN_MBAS_WHEN_MASTERS_PRESENT = 2;
 export interface TeamEligibilityInput {
   members: TeamMemberSnapshot[];
   registrationEnabled: boolean;
+  registrationOpenAt?: Date | null;
   registrationCloseAt: Date | null;
   maxRegisteredParticipants: number | null;
   currentRegisteredParticipants: number;
@@ -61,6 +62,14 @@ export function evaluateTeamRegistrationEligibility(
 
   if (!input.registrationEnabled && !input.hasOrganizerOverride) {
     reasons.push("Competition registration is not currently open.");
+  }
+
+  if (
+    input.registrationOpenAt &&
+    now.getTime() < input.registrationOpenAt.getTime() &&
+    !input.hasOrganizerOverride
+  ) {
+    reasons.push("Registration has not opened yet.");
   }
 
   if (
