@@ -381,6 +381,25 @@ describe("counts, filters and exports", () => {
     expect(current("/organizer/teams/abc")).toBe("Teams");
   });
 
+  it("uses primary contact wording for the team-review control without labeling roster members", async () => {
+    signIn(["organizer"], "aal2");
+    session.rpc.mockResolvedValue({ data: [{
+      id: UUID, name: "Alpha", status: "pending_review", teamNumber: null, waitlisted: false, blockers: [],
+      members: [
+        { userId: "alice", name: "Alice", program: "remote_mba", role: "captain" },
+        { userId: "blair", name: "Blair", program: "weekend_mba", role: "member" },
+      ],
+    }] });
+    const { default: Page } = await import("@/app/organizer/team-reviews/page");
+    const html = renderToStaticMarkup(await Page());
+
+    expect(html).toContain("<li>Alice · Remote MBA</li>");
+    expect(html).not.toMatch(/>[\s\w·]*captain/i);
+    expect(html).toContain('New primary contact<select name="userId"');
+    expect(html).toContain('<option value="blair">Blair</option>');
+    expect(html).toMatch(/<button(?=[^>]*\bname="decision")(?=[^>]*\bvalue="captain")[^>]*>Set primary contact<\/button>/);
+  });
+
   it("exports only the required roster fields", () => {
     const rows = buildExportRows("roster", fixture());
     expect(rows[0]).toEqual(["name", "verified_email", "program", "team_number", "team_status"]);

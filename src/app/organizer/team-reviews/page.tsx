@@ -71,7 +71,6 @@ function TeamReview({ team }: { team: OrganizerTeam }) {
         {team.members.map((member) => (
           <li key={member.userId}>
             {member.name || "Name not added yet"} · {formatProgram(member.program)}
-            {member.role === "captain" && " · Captain"}
           </li>
         ))}
       </ul>
@@ -112,7 +111,7 @@ function TeamReview({ team }: { team: OrganizerTeam }) {
             Withdraw
           </button>
           <label className="ml-auto flex items-center gap-2 text-xs text-ink-muted">
-            New captain
+            New primary contact
             <select name="userId" className="rounded-md border border-surface-border px-2 py-1.5">
               {team.members.map((member) => (
                 <option key={member.userId} value={member.userId}>
@@ -122,7 +121,7 @@ function TeamReview({ team }: { team: OrganizerTeam }) {
             </select>
           </label>
           <button name="decision" value="captain" className={secondaryButtonClass}>
-            Set captain
+            Set primary contact
           </button>
         </div>
       </ActionForm>
