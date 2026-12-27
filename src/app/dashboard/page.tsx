@@ -11,6 +11,7 @@ import { formatEasternTime, loadDashboardData } from "@/lib/data/dashboard";
 import { loadOwnProfile } from "@/lib/data/profile";
 import { formatTeamNumber } from "@/lib/domain/eligibility";
 import { computeDashboardNextAction, getProgramCategoryLabel } from "@/lib/domain/profile";
+import { finalsEnabled } from "@/lib/finals/server";
 import { round1Access, round1Enabled } from "@/lib/round1/server";
 import type { ParticipantRound1 } from "@/lib/round1/model";
 
@@ -24,6 +25,7 @@ export default async function DashboardPage() {
   const ctx = await getAuthenticatedContext();
   if (!ctx) redirect("/auth/sign-in");
   if (round1Enabled() && ctx.roles.includes("judge") && !ctx.roles.includes("organizer")) redirect("/judge/round1");
+  if (finalsEnabled() && ctx.roles.includes("judge") && !ctx.roles.includes("organizer")) redirect("/judge/finals");
 
   const [profile, data, agreements, event] = await Promise.all([
     loadOwnProfile(ctx), loadDashboardData(ctx), loadAgreements(ctx),
@@ -57,6 +59,9 @@ export default async function DashboardPage() {
       {round1Enabled() && ctx.roles.includes("judge") && <p className="mb-5">
         <Link href="/judge/round1" className={link}>Open assigned blind reviews</Link>
       </p>}
+      {finalsEnabled() && ctx.roles.includes("judge") && <p className="mb-5">
+        <Link href="/judge/finals" className={link}>Open finals judge scorecards</Link>
+      </p>}
       <section className="mb-5 rounded-xl border-l-4 border-ross-maize bg-ross-navy p-5 text-white sm:p-6">
         <h2 className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-ross-maize">Next action</h2>
         <p className="text-lg font-semibold">{nextAction}</p>
@@ -88,6 +93,11 @@ export default async function DashboardPage() {
             <p className="mt-3 text-sm"><Link href="/submissions" className={link}>Round 1 submissions</Link>
               {outcome && <span className="mt-2 block">{outcome === "finalist"
                 ? "Your team advanced to the finals." : "Your team was not selected for the finals."}</span>}</p>
+          )}
+          {finalsEnabled() && participant && (
+            <p className="mt-3 text-sm">
+              <Link href="/finals/submissions" className={link}>Finals submissions &amp; demo</Link>
+            </p>
           )}
         </section>
 

@@ -19,7 +19,11 @@ export default async function OrganizerLayout({ children }: { children: React.Re
             </p>
             <p className="break-all text-xs text-white/80">{ctx.email}</p>
           </div>
-          <OrganizerNav kickoff={flags.participantResourcesEnabled} round1={flags.round1SubmissionsEnabled} />
+          <OrganizerNav
+            kickoff={flags.participantResourcesEnabled}
+            round1={flags.round1SubmissionsEnabled}
+            finals={flags.finalsWorkflowEnabled}
+          />
         </div>
       </header>
       <main id="main-content" className="mx-auto max-w-6xl px-4 py-8 sm:px-6">

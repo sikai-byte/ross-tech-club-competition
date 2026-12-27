@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { Round1Form } from "@/components/round1/form";
 import { ReasonInput, RoundHeading, roundButton, roundCard, roundField, roundLink } from "@/components/round1/ui";
 import { SignOutButton } from "@/components/sign-out-button";
 import { formatTeamNumber } from "@/lib/domain/eligibility";
+import { finalsEnabled } from "@/lib/finals/server";
 import { ROUND1_CRITERIA, reviewTotal, type JudgeReview } from "@/lib/round1/model";
 import { round1Page } from "@/lib/round1/server";
 import { formatEasternTime } from "@/lib/teams/status";
@@ -59,7 +61,10 @@ export default async function JudgeRound1Page() {
   const reviews = (data ?? []) as JudgeReview[];
   return <main id="main-content" className="min-h-screen bg-surface-muted p-5 sm:p-8">
     <div className="mx-auto max-w-5xl">
-      <div className="mb-3 flex justify-end"><SignOutButton /></div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        {finalsEnabled() ? <Link href="/judge/finals" className={`text-sm ${roundLink}`}>Switch to Finals scorecards</Link> : <span />}
+        <SignOutButton />
+      </div>
       <RoundHeading eyebrow="Judge workspace · Round 1" title="Blind white paper review">
         You can see only your assigned papers and your own scores and notes. Score each criterion from 1 to 5; the rubric weights scale the total to 100.
       </RoundHeading>
