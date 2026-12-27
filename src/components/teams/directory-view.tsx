@@ -84,7 +84,6 @@ export function DirectoryView({
                   <p className="font-semibold text-ross-navy">{entry.name}</p>
                   <p className="text-xs text-ink-muted">
                     {entry.openSeats} open {entry.openSeats === 1 ? "seat" : "seats"}
-                    {entry.rolesSought && ` · Looking for: ${entry.rolesSought}`}
                   </p>
                   {entry.description && <p className="mt-1 text-ink">{entry.description}</p>}
                 </div>

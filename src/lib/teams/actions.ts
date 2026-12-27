@@ -5,18 +5,32 @@ import { z } from "zod";
 import { DEFAULT_EVENT_ID } from "@/lib/config/event-defaults";
 import { getFeatureFlags, type FeatureFlags } from "@/lib/config/feature-flags";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { sendTeamInviteEmail, type InviteEmailStatus } from "@/lib/teams/invite-email";
 
 export interface ActionState {
   ok: boolean;
   message: string;
 }
 
+interface CreateTeamState extends ActionState {
+  teamId?: string;
+  warnings?: string[];
+}
+
+type TeamClient = NonNullable<Awaited<ReturnType<typeof createServerSupabaseClient>>>;
+
 const id = z.string().uuid();
 const text = z.string().trim().max(500).default("");
+const umichEmail = z.string().max(254).email().endsWith("@umich.edu");
 const checkbox = z
   .string()
   .optional()
   .transform((value) => value === "on");
+
+function rpcErrorMessage(error: { code: string; message: string }) {
+  // P0001 carries the rule message raised by the database function.
+  return error.code === "P0001" ? error.message : "Something went wrong. Please try again.";
+}
 
 /**
  * Every team rule (role, captaincy, MFA, cutoff, capacity, composition) is enforced by the
@@ -44,11 +58,7 @@ async function callTeamRpc<T extends z.ZodRawShape>(
 
   const { data, error } = await supabase.rpc(fn, toArgs(parsed.data));
   if (error) {
-    // P0001 carries the rule message raised by the database function.
-    return {
-      ok: false,
-      message: error.code === "P0001" ? error.message : "Something went wrong. Please try again.",
-    };
+    return { ok: false, message: rpcErrorMessage(error) };
   }
   revalidatePath("/", "layout");
   return {
@@ -74,26 +84,90 @@ export async function setDirectoryListing(_: ActionState | null, form: FormData)
   );
 }
 
-export async function createTeam(_: ActionState | null, form: FormData) {
-  return callTeamRpc(
-    form,
-    { name: text },
-    "create_team",
-    (i) => ({ p_event_id: DEFAULT_EVENT_ID, p_name: i.name }),
-    "Team created. You are the captain."
-  );
+function normalizeEmail(value: string) {
+  return value.trim().toLowerCase();
+}
+
+async function saveEmailInvite(supabase: TeamClient, teamId: string, email: string) {
+  if (!umichEmail.safeParse(email).success) return "Enter a student's @umich.edu email address.";
+  const { error } = await supabase.rpc("invite_to_team", { p_team_id: teamId, p_email: email });
+  return error ? rpcErrorMessage(error) : null;
+}
+
+function deliveryNote(status: InviteEmailStatus) {
+  switch (status) {
+    case "sent": return "Invitation email sent.";
+    case "unconfigured": return "Invitation saved in the portal. Email delivery is not configured.";
+    case "sender-unverified": return "Invitation saved in the portal. Email delivery needs a verified sender domain.";
+    case "failed": return "Invitation saved in the portal, but the email could not be sent.";
+  }
+}
+
+export async function createTeam(_: CreateTeamState | null, form: FormData): Promise<CreateTeamState> {
+  const flags = getFeatureFlags();
+  if (!flags.registrationEnabled) {
+    return { ok: false, message: "This feature is not available yet." };
+  }
+  const parsed = z.object({ name: z.string().trim().min(1).max(80), discoverable: checkbox })
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { ok: false, message: "Enter a team name between 1 and 80 characters." };
+  const { name, discoverable } = parsed.data;
+  const emails = [...new Set(form.getAll("teammateEmail")
+    .filter((value): value is string => typeof value === "string")
+    .map(normalizeEmail)
+    .filter(Boolean))];
+  if (emails.length > 3) return { ok: false, message: "Enter up to three teammate emails." };
+
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) return { ok: false, message: "Authentication backend is not configured." };
+  const { data: teamId, error } = await supabase.rpc("create_team", {
+    p_event_id: DEFAULT_EVENT_ID,
+    p_name: name,
+  });
+  if (error) return { ok: false, message: rpcErrorMessage(error) };
+
+  const warnings: string[] = [];
+  const saved: string[] = [];
+  for (const email of emails) {
+    const failure = await saveEmailInvite(supabase, teamId, email);
+    if (failure) warnings.push(`Could not invite ${email}: ${failure}`);
+    else saved.push(email);
+  }
+  if (discoverable && flags.teamDiscoveryEnabled) {
+    const { error: listingError } = await supabase.rpc("update_team_listing", {
+      p_team_id: teamId,
+      p_name: name,
+      p_discoverable: true,
+      p_roles_sought: "",
+      p_description: "",
+    });
+    if (listingError) warnings.push(`Could not list your team: ${rpcErrorMessage(listingError)}`);
+  }
+
+  const deliveries = await Promise.all(saved.map((email) => sendTeamInviteEmail(email, name)));
+  deliveries.forEach((status, index) => {
+    if (status !== "sent") warnings.push(`${saved[index]}: ${deliveryNote(status)}`);
+  });
+  revalidatePath("/", "layout");
+  const inviteCount = saved.length === 1 ? "1 invitation" : `${saved.length} invitations`;
+  return {
+    ok: true,
+    teamId,
+    message: `Team created. You are the captain.${saved.length ? ` ${inviteCount} saved in the portal.` : ""}`,
+    warnings,
+  };
 }
 
 export async function updateTeamListing(_: ActionState | null, form: FormData) {
   return callTeamRpc(
     form,
-    { teamId: id, name: text, discoverable: checkbox, rolesSought: text, description: text },
+    { teamId: id, name: text, discoverable: checkbox, description: text },
     "update_team_listing",
     (i) => ({
       p_team_id: i.teamId,
       p_name: i.name,
       p_discoverable: i.discoverable,
-      p_roles_sought: i.rolesSought,
+      p_roles_sought: "",
       p_description: i.description,
     }),
     "Team listing saved."
@@ -101,13 +175,26 @@ export async function updateTeamListing(_: ActionState | null, form: FormData) {
 }
 
 export async function inviteByEmail(_: ActionState | null, form: FormData) {
-  return callTeamRpc(
-    form,
-    { teamId: id, email: text },
-    "invite_to_team",
-    (i) => ({ p_team_id: i.teamId, p_email: i.email }),
-    "Invitation created. The student will see it after signing in; it expires in 7 days."
-  );
+  if (!getFeatureFlags().registrationEnabled) {
+    return { ok: false, message: "This feature is not available yet." };
+  }
+  const parsed = z.object({ teamId: id, email: z.string().transform(normalizeEmail) })
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { ok: false, message: "Check the form and try again." };
+  const { teamId, email } = parsed.data;
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) return { ok: false, message: "Authentication backend is not configured." };
+
+  const failure = await saveEmailInvite(supabase, teamId, email);
+  if (failure) return { ok: false, message: failure };
+  const { data: team, error } = await supabase.from("teams").select("name").eq("id", teamId).single();
+  if (error || !team) console.warn("Team invitation email skipped: the team name could not be loaded.");
+  const status = team && !error ? await sendTeamInviteEmail(email, team.name) : "failed";
+  revalidatePath("/", "layout");
+  return {
+    ok: true,
+    message: `${deliveryNote(status)} The student can respond after signing in; the invitation expires in 7 days.`,
+  };
 }
 
 export async function inviteFromDirectory(_: ActionState | null, form: FormData) {

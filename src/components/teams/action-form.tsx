@@ -21,14 +21,18 @@ export function ActionForm({ action, fields = {}, className, children }: ActionF
       <fieldset disabled={pending} className={className}>
         {children}
       </fieldset>
-      {state && (
-        <p
-          role={state.ok ? "status" : "alert"}
-          className={`mt-2 text-xs font-medium ${state.ok ? "text-emerald-800" : "text-red-800"}`}
-        >
-          {state.message}
-        </p>
-      )}
+      {state && <ActionFeedback state={state} />}
     </form>
+  );
+}
+
+export function ActionFeedback({ state }: { state: ActionState }) {
+  return (
+    <p
+      role={state.ok ? "status" : "alert"}
+      className={`mt-2 text-xs font-medium ${state.ok ? "text-emerald-800" : "text-red-800"}`}
+    >
+      {state.message}
+    </p>
   );
 }
