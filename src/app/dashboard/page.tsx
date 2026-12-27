@@ -7,7 +7,7 @@ import { getFeatureFlags } from "@/lib/config/feature-flags";
 
 export default async function DashboardPage() {
   const ctx = await getAuthenticatedContext();
-  if (!ctx) {
+  if (!ctx || ctx.roles.length === 0) {
     redirect("/auth/sign-in");
   }
 

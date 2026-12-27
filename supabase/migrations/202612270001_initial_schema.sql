@@ -353,3 +353,69 @@ create trigger trg_profiles_updated_at before update on public.profiles for each
 create trigger trg_announcements_updated_at before update on public.announcements for each row execute function public.set_updated_at();
 create trigger trg_teams_updated_at before update on public.teams for each row execute function public.set_updated_at();
 create trigger trg_team_memberships_updated_at before update on public.team_memberships for each row execute function public.set_updated_at();
+
+-- Supabase Auth Before User Created hook:
+-- Enforces registration_enabled, exact @umich.edu domain, and organizer-issued judge_invitations
+-- at the GoTrue Auth layer so direct calls using the public anon key cannot bypass /api/auth/request-otp.
+create or replace function public.hook_before_user_created(event jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_email text;
+  v_domain text;
+  v_registration_open boolean;
+  v_has_judge_invite boolean;
+begin
+  v_email := lower(trim(coalesce(event -> 'user' ->> 'email', '')));
+  if v_email = '' or position('@' in v_email) = 0 then
+    return jsonb_build_object(
+      'error',
+      jsonb_build_object('http_code', 400, 'message', 'A valid email address is required.')
+    );
+  end if;
+
+  v_domain := split_part(v_email, '@', 2);
+
+  select exists (
+    select 1
+    from public.events e
+    where e.status = 'published'
+      and e.registration_enabled = true
+  ) into v_registration_open;
+
+  if v_domain = 'umich.edu' and v_registration_open then
+    return '{}'::jsonb;
+  end if;
+
+  select exists (
+    select 1
+    from public.judge_invitations ji
+    where lower(ji.email::text) = v_email
+      and ji.status = 'pending'
+      and ji.expires_at > now()
+  ) into v_has_judge_invite;
+
+  if v_has_judge_invite then
+    return '{}'::jsonb;
+  end if;
+
+  return jsonb_build_object(
+    'error',
+    jsonb_build_object(
+      'http_code', 403,
+      'message', 'Public sign-up requires an open registration window and a verified @umich.edu email, or an active organizer-issued judge invitation.'
+    )
+  );
+end;
+$$;
+
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'supabase_auth_admin') then
+    execute 'grant execute on function public.hook_before_user_created(jsonb) to supabase_auth_admin';
+    execute 'revoke execute on function public.hook_before_user_created(jsonb) from authenticated, anon, public';
+  end if;
+end $$;

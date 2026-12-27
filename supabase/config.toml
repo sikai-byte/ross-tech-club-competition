@@ -70,3 +70,8 @@ verify_enabled = true
 [auth.mfa.phone]
 enroll_enabled = false
 verify_enabled = false
+
+[auth.hook.before_user_created]
+# Enforces @umich.edu + open registration or active judge_invitations at GoTrue Auth level
+enabled = true
+uri = "pg-functions://postgres/public/hook_before_user_created"
