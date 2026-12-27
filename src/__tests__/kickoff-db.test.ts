@@ -65,6 +65,29 @@ describe("kickoff permissions and releases on PostgreSQL", () => {
     expect(await db.sql("select 1 from public.audit_events where action = 'kickoff.lock'")).toEqual([]);
   });
 
+  it("publishes saved event copy without restoring a stale registration window after kickoff lock", async () => {
+    await db.as(organizer, `insert into public.event_content_drafts (event_id, copy)
+      select id, jsonb_build_object(
+        'name', name, 'term_label', term_label, 'tagline', 'Updated contest tagline',
+        'hero_summary', hero_summary, 'prize_copy', prize_copy, 'contact_emails', contact_emails,
+        'registration_enabled', registration_enabled, 'registration_open_at', registration_open_at,
+        'registration_close_at', registration_close_at
+      ) from public.events where id = $1`, [EVENT_ID]);
+    const [draft] = await db.as<{ copy: Record<string, unknown> }>(organizer,
+      "select copy from public.event_content_drafts where event_id = $1", [EVENT_ID]);
+    expect(draft?.copy.registration_enabled).toBe(true);
+
+    await mutate("lock", { reason: "Kickoff roster freeze" });
+    await db.rpc(organizer, "publish_event_copy", EVENT_ID, draft!.copy);
+
+    expect(await db.sql(`select tagline, registration_enabled, registration_close_at = kickoff_locked_at as cutoff_matches_lock
+      from public.events where id = $1`, [EVENT_ID])).toEqual([
+      { tagline: "Updated contest tagline", registration_enabled: false, cutoff_matches_lock: true },
+    ]);
+    expect(await db.as(organizer, "select copy from public.event_content_drafts where event_id = $1", [EVENT_ID]))
+      .toEqual([]);
+  });
+
   it("blocks direct tables and RPCs, even for an MFA organizer, while independently checking role and MFA behind the server", async () => {
     const student = await db.student();
     const aal1 = { ...organizer, aal: "aal1" } as const;

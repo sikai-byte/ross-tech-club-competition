@@ -19,6 +19,45 @@ $$;
 create trigger kickoff_guard_lock before insert or update of kickoff_locked_at on public.events
   for each row execute function public.kickoff_guard_lock();
 
+create or replace function public.publish_event_copy(p_event_id uuid, p_copy jsonb)
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  if not public.is_mfa_organizer(p_event_id) then
+    raise insufficient_privilege;
+  end if;
+
+  update public.events set
+    name = p_copy->>'name',
+    term_label = p_copy->>'term_label',
+    tagline = p_copy->>'tagline',
+    hero_summary = p_copy->>'hero_summary',
+    prize_copy = p_copy->>'prize_copy',
+    maizepages_url = p_copy->>'maizepages_url',
+    contact_emails = array(select jsonb_array_elements_text(p_copy->'contact_emails')),
+    registration_enabled = case when kickoff_locked_at is null and p_copy ? 'registration_enabled'
+      then (p_copy->>'registration_enabled')::boolean else registration_enabled end,
+    registration_open_at = case when kickoff_locked_at is null and p_copy ? 'registration_open_at'
+      then (p_copy->>'registration_open_at')::timestamptz else registration_open_at end,
+    registration_close_at = case when kickoff_locked_at is null and p_copy ? 'registration_close_at'
+      then (p_copy->>'registration_close_at')::timestamptz else registration_close_at end,
+    max_registered_participants = case when p_copy ? 'max_registered_participants'
+      then (p_copy->>'max_registered_participants')::integer else max_registered_participants end,
+    waitlist_enabled = case when p_copy ? 'waitlist_enabled'
+      then (p_copy->>'waitlist_enabled')::boolean else waitlist_enabled end
+  where id = p_event_id;
+
+  if not found then
+    raise no_data_found;
+  end if;
+
+  delete from public.event_content_drafts where event_id = p_event_id;
+end;
+$$;
+
 create or replace function public.tr_changes_closed(p_event_id uuid)
 returns boolean
 language sql stable security definer set search_path = public
