@@ -79,6 +79,7 @@ export interface UserProfile {
   fullName: string;
   programCategory: ProgramCategory | null;
   programDetail: string | null;
+  experience: string | null;
   bio: string | null;
   skills: string[];
   interests: string[];

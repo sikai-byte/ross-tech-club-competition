@@ -3,6 +3,8 @@ import { z } from "zod";
 import {
   evaluateOtpRequestPolicy,
   normalizeEmail,
+  OTP_RESEND_COOLDOWN_SECONDS,
+  OTP_TTL_SECONDS,
   type OtpCooldownState,
 } from "@/lib/auth/policy";
 import { DEFAULT_EVENT_ID } from "@/lib/config/event-defaults";
@@ -36,7 +38,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error: "registration_not_open",
-        message: "Sign-in and registration are disabled during R0 foundation review.",
+        message: "Email sign-in is not enabled for this environment.",
       },
       { status: 503 }
     );
@@ -163,8 +165,8 @@ export async function POST(request: Request) {
       return NextResponse.json({
         sent: true,
         message: "If this address is eligible, a 6-digit verification code has been sent.",
-        expiresInSeconds: 600,
-        resendCooldownSeconds: 60,
+        expiresInSeconds: OTP_TTL_SECONDS,
+        resendCooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
       });
     }
 
@@ -207,7 +209,7 @@ export async function POST(request: Request) {
   return NextResponse.json({
     sent: true,
     message: "If this address is eligible, a 6-digit verification code has been sent.",
-    expiresInSeconds: 600,
-    resendCooldownSeconds: 60,
+    expiresInSeconds: OTP_TTL_SECONDS,
+    resendCooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
   });
 }

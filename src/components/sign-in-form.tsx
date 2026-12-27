@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, KeyRound, Mail, ShieldAlert } from "lucide-react";
+import { OTP_RESEND_COOLDOWN_SECONDS } from "@/lib/auth/policy";
 
 interface SignInFormProps {
   registrationEnabled: boolean;
@@ -14,9 +15,27 @@ export function SignInForm({ registrationEnabled }: SignInFormProps) {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [resendAt, setResendAt] = useState(0);
+  const [remaining, setRemaining] = useState(0);
 
-  async function handleRequestOtp(e: React.FormEvent) {
-    e.preventDefault();
+  useEffect(() => {
+    if (!resendAt) return;
+    const update = () => {
+      const seconds = Math.max(0, Math.ceil((resendAt - Date.now()) / 1000));
+      setRemaining(seconds);
+      if (seconds === 0) setResendAt(0);
+    };
+    const timer = window.setInterval(update, 250);
+    return () => window.clearInterval(timer);
+  }, [resendAt]);
+
+  function startResendTimer(seconds: number) {
+    setRemaining(seconds);
+    setResendAt(Date.now() + seconds * 1000);
+  }
+
+  async function handleRequestOtp(e?: React.FormEvent) {
+    e?.preventDefault();
     const cleanedEmail = email.trim();
     setEmail(cleanedEmail);
     setErrorMessage(null);
@@ -32,13 +51,18 @@ export function SignInForm({ registrationEnabled }: SignInFormProps) {
       const data = await response.json();
 
       if (!response.ok) {
+        if (response.status === 429 && typeof data.retryAfterSeconds === "number") {
+          startResendTimer(data.retryAfterSeconds);
+        }
         setErrorMessage(data.message ?? "Unable to send verification code. Please try again.");
         return;
       }
 
       setStatusMessage(
-        `A 6-digit single-use code was sent to ${cleanedEmail}. It expires in 10 minutes.`
+        `If this address is eligible, a 6-digit code will arrive at ${cleanedEmail}. It expires in 10 minutes.`
       );
+      startResendTimer(data.resendCooldownSeconds ?? OTP_RESEND_COOLDOWN_SECONDS);
+      setCode("");
       setStep("verify");
     } catch {
       setErrorMessage("Network error while requesting verification code. Check your connection and retry.");
@@ -68,8 +92,8 @@ export function SignInForm({ registrationEnabled }: SignInFormProps) {
         return;
       }
 
-      setStatusMessage("Verified—redirecting to your competition dashboard...");
-      window.location.href = "/dashboard";
+      setStatusMessage("Verified—redirecting…");
+      window.location.href = data.redirectTo ?? "/dashboard";
     } catch {
       setErrorMessage("Network error while verifying code. Your code is still here—try again.");
     } finally {
@@ -121,9 +145,9 @@ export function SignInForm({ registrationEnabled }: SignInFormProps) {
       </div>
 
       <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-        Passwordless 6-digit verification code via Supabase Auth. Students must use a verified{" "}
-        <code className="font-mono text-xs text-ross-navy">@umich.edu</code> email. External judges
-        sign in using an organizer-issued invitation.
+        Enter your email to get a 6-digit sign-in code. Students must use an{" "}
+        <code className="font-mono text-xs text-ross-navy">@umich.edu</code> address. External judges need an
+        organizer-issued invitation.
       </p>
 
       {!registrationEnabled && (
@@ -133,8 +157,7 @@ export function SignInForm({ registrationEnabled }: SignInFormProps) {
         >
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <p>
-            <strong>R0 Foundation Preview:</strong> Public registration and email delivery are
-            disabled until organizer review and R1 launch approval.
+            <strong>Email sign-in is disabled.</strong> It will be available when organizers enable it.
           </p>
         </div>
       )}
@@ -151,7 +174,7 @@ export function SignInForm({ registrationEnabled }: SignInFormProps) {
       {statusMessage && (
         <div
           role="status"
-          className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-medium text-emerald-900"
+          className="mt-4 break-words rounded-lg border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-medium text-emerald-900"
         >
           {statusMessage}
         </div>
@@ -197,6 +220,7 @@ export function SignInForm({ registrationEnabled }: SignInFormProps) {
         </form>
       ) : (
         <form onSubmit={handleVerifyOtp} className="mt-6 space-y-4">
+          <p className="break-all text-sm text-ink-muted">Email: {email}</p>
           <div>
             <div className="flex items-baseline justify-between gap-2">
               <label htmlFor="otp-code" className="block text-sm font-semibold text-ross-navy">
@@ -233,10 +257,21 @@ export function SignInForm({ registrationEnabled }: SignInFormProps) {
 
           <button
             type="button"
+            disabled={!registrationEnabled || submitting || remaining > 0}
+            onClick={() => void handleRequestOtp()}
+            className="inline-flex min-h-[44px] w-full items-center justify-center rounded-md border border-ross-navy px-4 text-sm font-semibold text-ross-navy disabled:opacity-50"
+          >
+            {remaining > 0 ? `Resend code in ${remaining}s` : "Resend code"}
+          </button>
+
+          <button
+            type="button"
+            disabled={submitting}
             onClick={() => {
               setStep("email");
               setCode("");
               setErrorMessage(null);
+              setStatusMessage(null);
             }}
             className="inline-flex min-h-[44px] w-full items-center justify-center rounded-md text-xs font-medium text-ink-muted underline underline-offset-4 transition-colors hover:bg-surface-muted hover:text-ross-navy"
           >

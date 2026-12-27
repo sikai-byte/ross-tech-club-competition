@@ -20,7 +20,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error: "registration_not_open",
-        message: "Sign-in and registration are disabled during R0 foundation review.",
+        message: "Email sign-in is not enabled for this environment.",
       },
       { status: 503 }
     );
@@ -58,6 +58,14 @@ export async function POST(request: Request) {
     );
   }
 
+  const adminSupabase = createServiceRoleSupabaseClient();
+  if (!adminSupabase) {
+    return NextResponse.json({
+      error: "auth_not_configured",
+      message: "Authentication backend is not configured in this environment.",
+    }, { status: 503 });
+  }
+
   const email = normalizeEmail(parsed.data.email);
   const { data: verifyData, error } = await supabase.auth.verifyOtp({
     email,
@@ -75,49 +83,49 @@ export async function POST(request: Request) {
     );
   }
 
-  // Idempotently provision the user's profile and initial event role on verified sign-in.
-  const adminSupabase = createServiceRoleSupabaseClient();
-  if (adminSupabase) {
-    const userId = verifyData.user.id;
-    await adminSupabase
-      .from("profiles")
-      .upsert({ id: userId, email }, { onConflict: "id", ignoreDuplicates: true });
+  const rejectSignIn = async (status: 403 | 503) => {
+    await supabase.auth.signOut({ scope: "local" });
+    return NextResponse.json({
+      error: status === 403 ? "invitation_required" : "account_setup_failed",
+      message: status === 403
+        ? "An active organizer-issued invitation is required."
+        : "Unable to finish signing in. Request a new code and try again.",
+    }, { status });
+  };
 
-    const { data: existingRoles } = await adminSupabase
-      .from("role_assignments")
-      .select("role")
-      .eq("event_id", DEFAULT_EVENT_ID)
-      .eq("user_id", userId)
-      .is("revoked_at", null);
+  const userId = verifyData.user.id;
+  const { error: profileError } = await adminSupabase.from("profiles")
+    .upsert({ id: userId, email }, { onConflict: "id", ignoreDuplicates: true });
+  if (profileError) return rejectSignIn(503);
 
-    if (!existingRoles || existingRoles.length === 0) {
-      if (isUmichEmail(email)) {
-        // Use ignoreDuplicates so a previously revoked participant is never reactivated on sign-in.
-        await adminSupabase.from("role_assignments").upsert(
-          { event_id: DEFAULT_EVENT_ID, user_id: userId, role: "participant" },
-          { onConflict: "event_id,user_id,role", ignoreDuplicates: true }
-        );
-      } else {
-        // Atomically claim the pending unexpired invitation and grant/reactivate the judge role
-        // inside one database transaction.
-        const { error: rpcError } = await adminSupabase.rpc("accept_judge_invitation", {
-          p_event_id: DEFAULT_EVENT_ID,
-          p_user_id: userId,
-          p_email: email,
-        });
+  const { data: existingRoles, error: roleError } = await adminSupabase.from("role_assignments")
+    .select("role").eq("event_id", DEFAULT_EVENT_ID).eq("user_id", userId).is("revoked_at", null);
+  if (roleError) return rejectSignIn(503);
 
-        if (rpcError) {
-          return NextResponse.json(
-            {
-              error: "role_provisioning_failed",
-              message: "Verification succeeded, but judge role provisioning failed. Please try again.",
-            },
-            { status: 500 }
-          );
-        }
-      }
-    }
+  let isParticipant = existingRoles?.some(({ role }) => role === "participant") ?? false;
+  if (isUmichEmail(email) && !existingRoles?.length) {
+    const { data: assigned, error: assignError } = await adminSupabase.from("role_assignments")
+      .upsert({ event_id: DEFAULT_EVENT_ID, user_id: userId, role: "participant" },
+        { onConflict: "event_id,user_id,role", ignoreDuplicates: true })
+      .select("role").maybeSingle();
+    if (assignError) return rejectSignIn(503);
+    isParticipant = assigned?.role === "participant";
+  } else if (!isUmichEmail(email) && !existingRoles?.some(({ role }) => role === "judge" || role === "organizer")) {
+    const { data: accepted, error: inviteError } = await adminSupabase.rpc("accept_judge_invitation", {
+      p_event_id: DEFAULT_EVENT_ID,
+      p_user_id: userId,
+      p_email: email,
+    });
+    if (inviteError) return rejectSignIn(503);
+    if (!accepted) return rejectSignIn(403);
   }
 
-  return NextResponse.json({ verified: true });
+  const { data: profile, error: loadError } = await adminSupabase.from("profiles")
+    .select("onboarding_completed_at").eq("id", userId).single();
+  if (loadError || !profile) return rejectSignIn(503);
+
+  return NextResponse.json({
+    verified: true,
+    redirectTo: isParticipant && !profile.onboarding_completed_at ? "/onboarding" : "/dashboard",
+  });
 }

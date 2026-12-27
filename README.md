@@ -25,6 +25,8 @@ Open `http://localhost:3000`. The public landing page renders without Supabase c
 To inspect the editor with read-only sample content, run `DEV_PREVIEW_ORGANIZER=true npm run dev`
 and open `http://localhost:3000/organizer/content`. The preview is unavailable in production and does not enable API writes.
 
+To preview the participant screens without Supabase or email, run `DEV_SYNTHETIC_SESSION=true npm run dev` and open `/onboarding`, `/profile`, `/agreements`, or `/dashboard`. This local-only session displays a synthetic student and does not write to a database. Signing out clears the preview for that browser; use a fresh browser session or clear the site cookies to restore it.
+
 ### Quality Checks
 ```bash
 npm run lint
@@ -41,7 +43,7 @@ Documented in `.env.example` (never commit real secrets):
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Client & Server | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Client & Server | Supabase publishable anon key (safe for browser; protected by RLS) |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server only | Privileged key for future admin/provisioning scripts; never exposed to client |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server only | Privileged key for OTP profile and role provisioning; never exposed to client |
 | `RESEND_SMTP_API_KEY` | Supabase Auth SMTP | Resend API key for custom SMTP (`smtp.resend.com`, port `465`, user `resend`) |
 | `AUTH_FROM_EMAIL` | Supabase Auth SMTP | Verified sender email address in Resend (e.g., `noreply@<club-domain>`) |
 | `NEXT_PUBLIC_FEATURE_REGISTRATION` | Client & Server | Enables R1 registration & OTP sign-in (default `false` in R0) |
@@ -57,6 +59,7 @@ Documented in `.env.example` (never commit real secrets):
    - `supabase/migrations/202612270001_initial_schema.sql`
    - `supabase/migrations/202612270002_rls_policies.sql`
    - `supabase/migrations/202612270003_public_content_faqs.sql`
+   - `supabase/migrations/202612270004_profile_experience.sql`
 3. For **local/staging development only**, optionally load `supabase/seed.sql` (synthetic data only; never run in production).
 4. Configure **Supabase Auth** to match `supabase/config.toml`:
    - Passwordless 6-digit email OTP (`otp_length = 6`, `otp_expiry = 600` seconds, `max_frequency = 60s`).
@@ -64,6 +67,8 @@ Documented in `.env.example` (never commit real secrets):
    - Enable **TOTP Authenticator-App MFA** (`auth.mfa.totp`) for all organizer accounts.
    - Disable anonymous sign-ins and password-based auth in the UI.
 5. Provision initial organizer accounts explicitly in `role_assignments` and require TOTP enrollment before granting admin access.
+
+Keep the registration feature flag and new student signup disabled until organizers approve launch. The Auth Before User Created hook must be enabled on the hosted Supabase project. The Rules & Privacy page shows a non-binding provisional notice until organizers publish terms; publish changed binding terms as a new version and archive superseded versions.
 
 ### Publishing event content
 

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Menu, X } from "lucide-react";
 import { useState } from "react";
+import { SignOutButton } from "@/components/sign-out-button";
 import type { FeatureFlags } from "@/lib/config/feature-flags";
 
 interface SiteHeaderProps {
@@ -53,7 +54,7 @@ export function SiteHeader({ features, signedIn, canEditContent }: SiteHeaderPro
         <nav
           id="site-navigation"
           aria-label="Primary navigation"
-          className={`${menuOpen ? "flex" : "hidden"} mt-3 w-full flex-col gap-1 border-t border-surface-border pt-4 text-sm font-medium text-ink-muted md:mt-0 md:flex md:w-auto md:flex-row md:items-center md:gap-1 md:border-0 md:pt-0`}
+          className={`${menuOpen ? "flex" : "hidden"} mt-3 w-full flex-col gap-1 border-t border-surface-border pt-4 text-sm font-medium text-ink-muted md:mt-0 md:flex md:w-auto md:flex-row md:items-center md:gap-1 md:border-0 md:pt-0 ${signedIn ? "md:flex-wrap" : ""}`}
         >
           <Link href="/#overview" onClick={() => setMenuOpen(false)} className={navLink}>
             Overview
@@ -64,6 +65,16 @@ export function SiteHeader({ features, signedIn, canEditContent }: SiteHeaderPro
           <Link href="/#faq" onClick={() => setMenuOpen(false)} className={navLink}>
             FAQ
           </Link>
+          {signedIn && (
+            <>
+              <Link href="/profile" onClick={() => setMenuOpen(false)} className={navLink}>
+                Profile
+              </Link>
+              <Link href="/agreements" onClick={() => setMenuOpen(false)} className={navLink}>
+                Rules &amp; Privacy
+              </Link>
+            </>
+          )}
           {canEditContent && (
             <Link href="/organizer/content" onClick={() => setMenuOpen(false)} className={navLink}>
               Content editor
@@ -78,6 +89,7 @@ export function SiteHeader({ features, signedIn, canEditContent }: SiteHeaderPro
           >
             {authLink.label}
           </Link>
+          {signedIn && <SignOutButton />}
         </nav>
       </div>
     </header>
