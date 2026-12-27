@@ -50,4 +50,31 @@ describe("degree program selection", () => {
     render(<ProfileForm profile={{ ...profile, programCategory: "one_year_masters", programDetail: "Master of Management" }} />);
     expect((screen.getByLabelText("Degree program") as HTMLSelectElement).value).toBe("Master of Management (MM)");
   });
+
+  it.each([
+    ["Master of Management (MM)", "mba"],
+    ["Master of Management", "one_year_masters"],
+  ])("clears the saved %s detail before submitting a switch to %s", async (detail, next) => {
+    const fetch = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal("fetch", fetch);
+    render(<ProfileForm profile={{ ...profile, programCategory: "one_year_masters", programDetail: detail }} />);
+    const select = screen.getByLabelText("Degree program");
+    fireEvent.change(select, { target: { value: "Master of Accounting (MAcc)" } });
+    fireEvent.change(select, { target: { value: next } });
+    const programDetail = screen.getByLabelText(/Program detail/) as HTMLInputElement;
+    expect(programDetail.value).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
+    await screen.findByRole("status");
+    expect(JSON.parse(fetch.mock.calls[0]?.[1].body)).toMatchObject({ programCategory: next, programDetail: "" });
+  });
+
+  it("keeps custom detail when trying a named option and switching back", () => {
+    render(<ProfileForm profile={profile} />);
+    const select = screen.getByLabelText("Degree program");
+    const detail = screen.getByLabelText(/Program detail/) as HTMLInputElement;
+    fireEvent.change(detail, { target: { value: "Evening MBA" } });
+    fireEvent.change(select, { target: { value: "Master of Management (MM)" } });
+    fireEvent.change(select, { target: { value: "mba" } });
+    expect(detail.value).toBe("Evening MBA");
+  });
 });

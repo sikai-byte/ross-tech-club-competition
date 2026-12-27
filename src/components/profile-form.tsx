@@ -16,6 +16,10 @@ const rossMasters = [
   "Master of Business Analytics (MBAn)",
 ];
 
+function matchesProgram(label: string, detail: string | null) {
+  return label === detail || label.split(" (")[0] === detail;
+}
+
 function parseTags(value: FormDataEntryValue | null) {
   return String(value ?? "").split(",").map((tag) => tag.trim()).filter(Boolean);
 }
@@ -34,14 +38,20 @@ export function ProfileForm({ profile, onboarding, synthetic }: {
   const [cvBusy, setCvBusy] = useState(false);
   const [cvError, setCvError] = useState("");
   const blank = onboarding && synthetic;
+  const [programDetail, setProgramDetail] = useState(blank ? "" : profile.programDetail ?? "");
   const [degreeProgram, setDegreeProgram] = useState(() => {
     if (blank) return "";
-    const namedProgram = rossMasters.find((name) =>
-      name === profile.programDetail || name.split(" (")[0] === profile.programDetail
-    );
+    const namedProgram = rossMasters.find((name) => matchesProgram(name, profile.programDetail));
     return profile.programCategory === "one_year_masters" && namedProgram ? namedProgram : profile.programCategory ?? "";
   });
   const namedMasters = rossMasters.includes(degreeProgram);
+
+  function changeDegreeProgram(next: string) {
+    if (next !== degreeProgram && namedMasters && matchesProgram(degreeProgram, programDetail.trim())) {
+      setProgramDetail("");
+    }
+    setDegreeProgram(next);
+  }
 
   async function uploadCv(file: File) {
     const body = new FormData();
@@ -168,7 +178,7 @@ export function ProfileForm({ profile, onboarding, synthetic }: {
           <div>
             <label htmlFor="programCategory" className={labelClass}>Degree program</label>
             <select id="programCategory" name="programCategory" required
-              value={degreeProgram} onChange={(event) => setDegreeProgram(event.target.value)}
+              value={degreeProgram} onChange={(event) => changeDegreeProgram(event.target.value)}
               className={fieldClass} {...fieldFeedback("programCategory")}>
               <option value="" disabled>Select your degree program</option>
               <option value="mba">{PROGRAM_CATEGORY_LABELS.mba}</option>
@@ -184,7 +194,8 @@ export function ProfileForm({ profile, onboarding, synthetic }: {
         <div hidden={namedMasters}>
           <label htmlFor="programDetail" className={labelClass}>Program detail <span className="font-normal">(optional)</span></label>
           <input id="programDetail" name="programDetail" maxLength={120} placeholder="e.g. Full-time MBA"
-            defaultValue={blank ? "" : profile.programDetail ?? ""} className={fieldClass} {...fieldFeedback("programDetail")} />
+            value={programDetail} onChange={(event) => setProgramDetail(event.target.value)}
+            className={fieldClass} {...fieldFeedback("programDetail")} />
           {fieldError("programDetail")}
         </div>
         <div>
