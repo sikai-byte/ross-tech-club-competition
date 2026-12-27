@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MfaLevel, RoleType } from "@/lib/domain/types";
-import type { OrganizerSnapshot } from "@/lib/organizer/data";
+import { loadOrganizerSnapshot, type OrganizerSnapshot } from "@/lib/organizer/data";
 import { buildExportRows, toCsv } from "@/lib/organizer/export";
 import { buildOverview, buildRoster, buildTeams, filterRoster } from "@/lib/organizer/roster";
 
@@ -187,7 +187,29 @@ function fixture(): OrganizerSnapshot {
   return snapshot;
 }
 
+/** Serves each table's rows to the organizer queries. */
+function tables(rows: Record<string, unknown[]>) {
+  return (table: string) => {
+    const query: Record<string, unknown> = {};
+    for (const method of ["select", "eq", "order"]) query[method] = () => query;
+    query.range = async () => ({ data: rows[table] ?? [], error: null });
+    query.single = async () => ({ data: fixture().event, error: null });
+    return query;
+  };
+}
+
 describe("counts, filters and exports", () => {
+  it("leaves expired invitations out of the pending list", async () => {
+    const invite = (id: string, offset: number) => ({
+      id,
+      status: "pending",
+      expires_at: new Date(Date.now() + offset).toISOString(),
+    });
+    const supabase = { from: tables({ team_invitations: [invite("old", -1000), invite("live", 60_000)] }) };
+    const snapshot = await loadOrganizerSnapshot(supabase as never, "event");
+    expect(snapshot.invitations.map((i) => i.id)).toEqual(["live"]);
+  });
+
   it("counts registered participants from registered and locked teams only", () => {
     expect(buildOverview(fixture())).toEqual({
       verifiedAccounts: 15,
