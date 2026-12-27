@@ -214,6 +214,15 @@ describe("kickoff permissions and releases on PostgreSQL", () => {
     expect(await db.teamRow(pending.id)).toMatchObject({ status: "locked", team_number: 2 });
   });
 
+  it("skips an in-progress milestone when selecting the next approved milestone", async () => {
+    const confirmed = await team();
+    await db.sql(`insert into public.milestones (event_id, title, starts_at, ends_at, display_label, publication_status)
+      values ($1, 'In progress', now() - interval '1 hour', now() + interval '1 hour', 'Today', 'approved'),
+      ($1, 'Next session', now() + interval '2 hours', null, 'Later today', 'approved')`, [EVENT_ID]);
+
+    expect((await read(confirmed.captain)).next_milestone).toMatchObject({ title: "Next session" });
+  });
+
   it("keeps Access Devin private until its release and shows each student only their own manual provisioning status", async () => {
     const confirmed = await team();
     const forming = await team(false);

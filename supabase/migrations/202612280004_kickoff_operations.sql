@@ -227,7 +227,7 @@ begin
     'next_milestone', case when v_team is not null then (
       select jsonb_build_object('title', title, 'starts_at', starts_at, 'location', location)
       from public.milestones where event_id = p_event and publication_status = 'approved'
-        and coalesce(ends_at, starts_at) >= now()
+        and starts_at > now()
       order by starts_at, sort_order, id limit 1) end,
     'lock', case when p_manage then (
       select jsonb_build_object('locked_at', e.kickoff_locked_at, 'registered_count',
