@@ -16,7 +16,7 @@ export default async function OrganizerOverviewPage() {
     ["Eligible profiles", counts.eligibleProfiles, "/organizer/roster"],
     ["Discoverable students", counts.discoverableStudents, "/organizer/roster"],
     ["Forming teams", counts.formingTeams, "/organizer/teams?status=forming"],
-    ["Completed registrations", counts.completedRegistrations, "/organizer/teams?status=registered"],
+    ["Completed registrations", counts.completedRegistrations, "/organizer/teams?status=completed"],
     ["Pending reviews", counts.pendingReviews, "/organizer/teams?status=pending_review"],
   ];
 

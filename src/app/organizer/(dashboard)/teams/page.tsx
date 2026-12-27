@@ -31,7 +31,10 @@ export default async function TeamsPage({
   const filters = await searchParams;
   const all = buildTeams(await loadOrganizerSnapshot(supabase, DEFAULT_EVENT_ID));
   const teams = filterTeams(all, filters);
-  const statuses = Object.entries(TEAM_STATUS_LABELS).filter(([key]) => key !== "no_team");
+  const statuses: [string, string][] = [
+    ...Object.entries(TEAM_STATUS_LABELS).filter(([key]) => key !== "no_team"),
+    ["completed", "Completed (registered or locked)"],
+  ];
 
   return (
     <>

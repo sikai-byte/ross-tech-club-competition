@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MfaLevel, RoleType } from "@/lib/domain/types";
 import { loadOrganizerSnapshot, type OrganizerSnapshot } from "@/lib/organizer/data";
@@ -245,6 +246,19 @@ describe("counts, filters and exports", () => {
       buildTeams(snapshot, new Date(now)).find((t) => t.id === "pending")!.blockers;
     expect(blockers("2027-01-09T00:00:00Z")).toEqual(["Registration has not opened yet."]);
     expect(blockers("2027-01-10T00:00:00Z")).toEqual([]);
+  });
+
+  it("lists both registered and locked teams when drilling into completed registrations", async () => {
+    signIn(["organizer"], "aal2");
+    session.from.mockImplementation(tables({ teams: fixture().teams }));
+    const { default: Page } = await import("@/app/organizer/(dashboard)/teams/page");
+    const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({ status: "completed" }) }));
+    expect(html).toContain("Alpha");
+    expect(html).toContain("Bravo");
+    expect(html).not.toContain("Charlie");
+
+    const { default: Overview } = await import("@/app/organizer/(dashboard)/page");
+    expect(renderToStaticMarkup(await Overview())).toContain("/organizer/teams?status=completed");
   });
 
   it("exports only the required roster fields", () => {

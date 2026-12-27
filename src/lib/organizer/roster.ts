@@ -226,7 +226,8 @@ export function filterTeams(teams: TeamEntry[], filters: RosterFilters): TeamEnt
           v.toLowerCase().includes(q)
         )) &&
       (!filters.program || t.members.some((m) => (m.program_category ?? "undeclared") === filters.program)) &&
-      (!filters.status || t.status === filters.status) &&
+      (!filters.status ||
+        (filters.status === "completed" ? isRegisteredStatus(t.status) : t.status === filters.status)) &&
       (!filters.action || t.actions.includes(filters.action as OutstandingAction))
   );
 }
