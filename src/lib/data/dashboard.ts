@@ -86,22 +86,27 @@ export async function loadDashboardData(ctx: AuthenticatedContext): Promise<Dash
     && (!event.data.registration_open_at || Date.parse(event.data.registration_open_at) <= now)
     && (!event.data.registration_close_at || Date.parse(event.data.registration_close_at) >= now));
 
+  const milestoneRows = milestones.data;
+  const approvedMilestones: EventMilestone[] = milestoneRows?.length
+    ? milestoneRows.map((row) => ({
+        id: row.id,
+        eventId: DEFAULT_EVENT_ID,
+        title: row.title,
+        startsAt: row.starts_at,
+        endsAt: row.ends_at,
+        displayLabel: row.display_label,
+        location: row.location,
+        externalUrl: row.external_url,
+        sortOrder: row.sort_order,
+        publicationStatus: "approved",
+      }))
+    : filterApprovedMilestones(APPROVED_MILESTONES_DEFAULTS);
+
   return {
     team,
     registrationOpen,
     teamDiscoveryEnabled,
-    milestones: (milestones.data ?? []).map((row) => ({
-      id: row.id,
-      eventId: DEFAULT_EVENT_ID,
-      title: row.title,
-      startsAt: row.starts_at,
-      endsAt: row.ends_at,
-      displayLabel: row.display_label,
-      location: row.location,
-      externalUrl: row.external_url,
-      sortOrder: row.sort_order,
-      publicationStatus: "approved",
-    })),
+    milestones: approvedMilestones,
     announcements: announcements.data ?? [],
   };
 }
