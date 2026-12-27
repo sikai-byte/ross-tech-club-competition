@@ -63,6 +63,9 @@ export async function PUT(request: Request) {
       .eq("id", ctx.userId).select(PROFILE_COLUMNS).maybeSingle());
   }
 
+  if (error?.message.startsWith("Your degree program cannot change")) {
+    return NextResponse.json({ error: "program_locked", message: error.message }, { status: 409 });
+  }
   if (error) return NextResponse.json({ error: "profile_save_failed" }, { status: 503 });
   if (!data) return NextResponse.json({ error: "profile_not_found" }, { status: 404 });
   return NextResponse.json({ profile: mapProfile(data) });

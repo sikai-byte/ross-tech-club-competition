@@ -15,6 +15,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   reason_required: "Enter a reason; it is recorded in the audit log.",
   invalid_input: "Check the form and try again.",
   invalid_transition: "That change is not available for the team's current status.",
+  no_members_to_reinstate: "Every member of this team has moved on, so there is no one to reinstate.",
   invitation_not_pending: "That invitation is no longer pending.",
   account_not_found: "No account has that email. They must sign in once before being granted access.",
   already_organizer: "That account is already an organizer.",
