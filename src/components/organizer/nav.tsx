@@ -13,10 +13,22 @@ const NAV = [
   ["/organizer/content", "Content"],
 ] as const;
 
-export function OrganizerNav({ kickoff = false, round1 = false }: { kickoff?: boolean; round1?: boolean }) {
+export function OrganizerNav({
+  kickoff = false,
+  round1 = false,
+  finals = false,
+}: {
+  kickoff?: boolean;
+  round1?: boolean;
+  finals?: boolean;
+}) {
   const pathname = usePathname();
-  const entries = [...NAV, ...(kickoff ? [["/organizer/kickoff", "Kickoff"]] : []),
-    ...(round1 ? [["/organizer/round1", "Round 1"]] : [])];
+  const entries = [
+    ...NAV,
+    ...(kickoff ? [["/organizer/kickoff", "Kickoff"]] : []),
+    ...(round1 ? [["/organizer/round1", "Round 1"]] : []),
+    ...(finals ? [["/organizer/finals", "Finals"]] : []),
+  ];
 
   return (
     <nav aria-label="Organizer navigation" className="flex gap-4 overflow-x-auto pb-2 text-sm font-medium">

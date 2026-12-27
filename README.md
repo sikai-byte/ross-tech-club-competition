@@ -142,6 +142,35 @@ records; any already-issued download URL expires after at most 60 seconds.
   `round1-db.test.ts` exercises the real PostgreSQL policies and independent identities;
   `round1-app.test.ts` covers flag, route authorization, PDF limits and download signing.
 
+## Finals Submissions, Live Judging, and Awards (R4)
+
+Apply `supabase/migrations/202612280006_finals.sql`, then set `NEXT_PUBLIC_FEATURE_FINALS=true` in
+staging alongside registration/sign-in and the existing server-only service role key. With the flag
+off, Finals navigation, pages (`/finals/submissions`, `/judge/finals`, `/organizer/finals`,
+`/finals/gallery`), and `/api/finals/[role]` return 404.
+
+- With organizer MFA (`aal2`), open `/organizer/finals` to configure the finalist submission
+  deadline, whether a live demo URL is optional or required, live demo presentation slots, and the
+  weighted 5-criterion rubric (default 30/25/15/15/15).
+- Finalist captains submit and replace versioned HTTPS links at `/finals/submissions` (private
+  club-org GitHub repository, two-minute walkthrough, optional/required live demo URL, and demo
+  instructions). URLs are validated for scheme and format without server-side fetching.
+- After cutoff, organizers can record an audited late override, verify repository access scopes and
+  secret hygiene before assigning judges, record conflicts/exclusions, open live judging, and reopen
+  locked scorecards with a reason. Judges score only their assigned finalists at `/judge/finals`.
+- Deliberation ranks teams using only eligible completed scorecards, applies automatic tie-breaks
+  (Working prototype, then Business value, then organizer/judge deliberation), manages main ranking
+  awards separately from special awards (such as a sponsor-confirmed Best Use of Devin award), and
+  exports an audited CSV.
+- Results publication and the optional public finalist gallery (`/finals/gallery`) are manually
+  controlled by organizers. Gallery entries require both explicit team consent and deliberate
+  organizer approval; confidential judge scores, notes, and private repository URLs are never
+  exposed publicly.
+- `finals-db.test.ts` verifies RLS, authorization, versioning, access checks, judging isolation,
+  tie-breaks, awards, and public gallery privacy against embedded PostgreSQL 15; `finals-app.test.ts`
+  and `finals-ui.test.tsx` cover feature flags, URL validation without server-side fetching, CSV
+  auditing/escaping, and UI controls.
+
 ## Preview Deployment Instructions (Vercel)
 
 1. Connect the club-owned GitHub repository to a club-owned **Vercel** project.
