@@ -27,7 +27,11 @@ export default async function RosterPage({ searchParams }: { searchParams: Promi
   const snapshot = await loadOrganizerSnapshot(supabase, DEFAULT_EVENT_ID);
   const all = buildRoster(snapshot);
   const rows = filterRoster(all, filters);
-  const teams = [...snapshot.teams].sort((a, b) => a.name.localeCompare(b.name));
+  // buildRoster lists members of withdrawn teams as "no_team", so neither filter offers them.
+  const teams = snapshot.teams
+    .filter((t) => t.status !== "withdrawn")
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const statuses = Object.entries(TEAM_STATUS_LABELS).filter(([key]) => key !== "withdrawn");
 
   return (
     <>
@@ -47,7 +51,7 @@ export default async function RosterPage({ searchParams }: { searchParams: Promi
           value={filters.team}
           options={teams.map((t) => [t.id, t.name])}
         />
-        <Select name="status" label="Status" value={filters.status} options={Object.entries(TEAM_STATUS_LABELS)} />
+        <Select name="status" label="Status" value={filters.status} options={statuses} />
         <Select name="action" label="Outstanding action" value={filters.action} options={Object.entries(ACTION_LABELS)} />
         <div className="flex items-end gap-3 lg:col-span-2">
           <button type="submit" className={buttonClass}>

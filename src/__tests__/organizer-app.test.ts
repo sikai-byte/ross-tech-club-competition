@@ -261,6 +261,17 @@ describe("counts, filters and exports", () => {
     expect(renderToStaticMarkup(await Overview())).toContain("/organizer/teams?status=completed");
   });
 
+  it("offers no roster filter option for withdrawn teams, which could never match", async () => {
+    signIn(["organizer"], "aal2");
+    session.from.mockImplementation(tables({ teams: fixture().teams }));
+    const { default: Page } = await import("@/app/organizer/(dashboard)/roster/page");
+    const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({}) }));
+    expect(html).toContain('value="registered"');
+    expect(html).toContain("Alpha");
+    expect(html).not.toContain('value="withdrawn"');
+    expect(html).not.toContain("Echo");
+  });
+
   it("exports only the required roster fields", () => {
     const rows = buildExportRows("roster", fixture());
     expect(rows[0]).toEqual(["name", "verified_email", "program", "team_number", "team_status"]);
