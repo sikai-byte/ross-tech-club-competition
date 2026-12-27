@@ -76,17 +76,23 @@ it("tracks concurrent replacements, receipts, missing teams, cutoff and reasoned
   expect(versions).toContain(status.current!.id);
   await expect(download("participant", versions.find((id) => id !== status.current!.id)!, team.captain)).resolves.toBeNull();
   await expect(download("participant", status.current!.id, other.captain)).resolves.toBeNull();
-  await expect(read<ParticipantRound1>("participant", other.captain)).resolves.toMatchObject({ current: null });
+  expect(status.history).toEqual([{
+    id: versions.find((id) => id !== status.current!.id), version: 1, created_at: expect.any(String), late: false,
+  }]);
+  await expect(read<ParticipantRound1>("participant", other.captain)).resolves.toMatchObject({ current: null, history: [] });
   await closeSubmissions();
   await expect(paper(team.captain)).rejects.toThrow(/deadline/);
   const late = { id: randomUUID(), pages: 5, team: team.id };
   await expect(mutate("override_paper", late)).rejects.toThrow(/reason/i);
   await mutate("override_paper", { ...late, reason: "Approved manual fallback" });
+  await mutate("override_paper", { ...late, id: randomUUID(), reason: "Corrected manual fallback" });
+  const participant = await read<ParticipantRound1>("participant", team.captain);
+  expect(participant.history.map(({ version, late }) => [version, late])).toEqual([[3, true], [2, false], [1, false]]);
   const result = await read<Deliberation>("organizer");
-  expect(result.teams[0]!.versions.map((version) => [version.version, version.late])).toEqual([[3, true], [2, false], [1, false]]);
+  expect(result.teams[0]!.versions.map((version) => [version.version, version.late])).toEqual([[4, true], [3, true], [2, false], [1, false]]);
   await expect(download("organizer", versions[0]!, organizer)).resolves.toBe(versions[0]);
-  await expect(db.sql("select reason from public.audit_events where action = 'round1.override_paper'"))
-    .resolves.toEqual([{ reason: "Approved manual fallback" }]);
+  await expect(db.sql("select reason from public.audit_events where action = 'round1.override_paper' order by created_at"))
+    .resolves.toEqual([{ reason: "Approved manual fallback" }, { reason: "Corrected manual fallback" }]);
 });
 
 it("allows judging to open after a team with an expired assignment withdraws", async () => {

@@ -117,6 +117,10 @@ begin
         'current', (select jsonb_build_object('id', s.id, 'version', s.version, 'created_at', s.created_at, 'late', s.late)
           from public.round1_submissions s where s.event_id = p_event and s.team_id = t.id
           order by s.version desc limit 1),
+        'history', coalesce((select jsonb_agg(jsonb_build_object(
+          'id', s.id, 'version', s.version, 'created_at', s.created_at, 'late', s.late) order by s.version desc)
+          from (select id, version, created_at, late from public.round1_submissions
+            where event_id = p_event and team_id = t.id order by version desc offset 1) s), '[]'),
         'outcome', case when v_settings.published_at is not null then
           case when exists (select 1 from public.round1_selections f where f.event_id = p_event and f.team_id = t.id)
             then 'finalist' else 'not_selected' end end

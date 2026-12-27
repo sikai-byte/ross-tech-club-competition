@@ -16,6 +16,7 @@ export interface ParticipantRound1 {
   deadline: string | null;
   canSubmit: boolean;
   current: Paper | null;
+  history: Paper[];
   outcome: "finalist" | "not_selected" | null;
 }
 

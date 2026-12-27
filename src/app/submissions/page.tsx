@@ -30,6 +30,16 @@ export default async function SubmissionsPage() {
             <p>Receipt: <code className="break-all">{team.current.id}</code></p>
             <a className={roundLink} href={`/api/round1/participant?id=${team.current.id}`}>Download current PDF</a>
           </div> : <p className="mt-4 text-sm font-semibold text-ross-navy">No paper received.</p>}
+          {team.history.length > 0 && <div className="mt-4">
+            <h3 className="font-semibold text-ross-navy">Earlier receipts</h3>
+            <ul className="mt-2 space-y-2 text-sm">
+              {team.history.map((paper) => <li key={paper.id} className="rounded-lg bg-surface-muted p-3">
+                <p className="font-semibold text-ross-navy">Version {paper.version} · {paper.late ? "Accepted late" : "On time"}</p>
+                <p><time dateTime={paper.created_at}>{formatEasternTime(paper.created_at)}</time></p>
+                <p>Receipt: <code className="break-all">{paper.id}</code></p>
+              </li>)}
+            </ul>
+          </div>}
           {team.outcome && <p className="mt-4 font-semibold text-ross-navy">{team.outcome === "finalist"
             ? "Your team advanced to the finals." : "Your team was not selected for the finals."}</p>}
         </section>
