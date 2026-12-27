@@ -100,11 +100,21 @@ export async function POST(request: Request) {
       } else {
         // Atomically claim the pending unexpired invitation and grant/reactivate the judge role
         // inside one database transaction.
-        await adminSupabase.rpc("accept_judge_invitation", {
+        const { error: rpcError } = await adminSupabase.rpc("accept_judge_invitation", {
           p_event_id: DEFAULT_EVENT_ID,
           p_user_id: userId,
           p_email: email,
         });
+
+        if (rpcError) {
+          return NextResponse.json(
+            {
+              error: "role_provisioning_failed",
+              message: "Verification succeeded, but judge role provisioning failed. Please try again.",
+            },
+            { status: 500 }
+          );
+        }
       }
     }
   }

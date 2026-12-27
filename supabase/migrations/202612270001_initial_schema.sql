@@ -441,7 +441,7 @@ begin
          accepted_by = p_user_id,
          accepted_at = v_now
    where event_id = p_event_id
-     and email = lower(trim(p_email))::citext
+     and lower(email::text) = lower(trim(p_email))
      and status = 'pending'
      and expires_at > v_now
   returning id into v_invite_id;
