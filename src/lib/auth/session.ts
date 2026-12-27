@@ -1,6 +1,8 @@
 import { DEFAULT_EVENT_ID } from "@/lib/config/event-defaults";
 import { evaluateRoleAccess } from "@/lib/auth/policy";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { cookies } from "next/headers";
+import { createServerSupabaseClient, isServerSupabaseConfigured } from "@/lib/supabase/server";
+import { SYNTHETIC_PROFILES } from "@/lib/dev/synthetic-fixtures";
 import type { MfaLevel, RoleType } from "@/lib/domain/types";
 
 export interface AuthenticatedContext {
@@ -8,7 +10,10 @@ export interface AuthenticatedContext {
   email: string;
   roles: RoleType[];
   mfaLevel: MfaLevel;
+  synthetic?: true;
 }
+
+export const SYNTHETIC_SIGN_OUT_COOKIE = "p02-preview-signed-out";
 
 /**
  * Loads the authenticated user, their server-side active event roles, and their Supabase MFA AAL level.
@@ -17,6 +22,14 @@ export interface AuthenticatedContext {
 export async function getAuthenticatedContext(
   eventId: string = DEFAULT_EVENT_ID
 ): Promise<AuthenticatedContext | null> {
+  if (process.env.NODE_ENV !== "production" && process.env.DEV_SYNTHETIC_SESSION === "true"
+      && !isServerSupabaseConfigured() && eventId === DEFAULT_EVENT_ID) {
+    const profile = SYNTHETIC_PROFILES[0];
+    if (profile && !(await cookies()).has(SYNTHETIC_SIGN_OUT_COOKIE)) {
+      return { userId: profile.id, email: profile.email, roles: ["participant"], mfaLevel: "aal1", synthetic: true };
+    }
+  }
+
   const supabase = await createServerSupabaseClient();
   if (!supabase) return null;
 

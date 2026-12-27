@@ -1,61 +1,105 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ParticipantPage } from "@/components/participant-page";
 import { getAuthenticatedContext } from "@/lib/auth/session";
-import { SiteHeader } from "@/components/site-header";
-import { SiteFooter } from "@/components/site-footer";
 import { APPROVED_EVENT_DEFAULTS } from "@/lib/config/event-defaults";
-import { getFeatureFlags } from "@/lib/config/feature-flags";
 import { getPublicEventContent } from "@/lib/content/public-content";
+import { getBindingAgreementStatus, loadAgreements } from "@/lib/data/agreements";
+import { formatEasternTime, loadDashboardData } from "@/lib/data/dashboard";
+import { loadOwnProfile } from "@/lib/data/profile";
+import { formatTeamNumber } from "@/lib/domain/eligibility";
+import { computeDashboardNextAction, getProgramCategoryLabel } from "@/lib/domain/profile";
 
 export const dynamic = "force-dynamic";
 
+const card = "rounded-xl border border-surface-border bg-white p-5 shadow-card sm:p-6";
+const title = "mb-3 text-lg font-bold text-ross-navy";
+const link = "font-semibold text-ross-navy underline underline-offset-4";
+
 export default async function DashboardPage() {
   const ctx = await getAuthenticatedContext();
-  if (!ctx) {
-    redirect("/auth/sign-in");
-  }
+  if (!ctx) redirect("/auth/sign-in");
 
-  let event;
-  try {
-    event = (await getPublicEventContent())?.event;
-  } catch {
-    event = APPROVED_EVENT_DEFAULTS;
-  }
-  const features = getFeatureFlags();
+  const [profile, data, agreements, event] = await Promise.all([
+    loadOwnProfile(ctx), loadDashboardData(ctx), loadAgreements(ctx),
+    getPublicEventContent().then((content) => content?.event ?? null).catch(() => APPROVED_EVENT_DEFAULTS),
+  ]);
+  const participant = ctx.roles.includes("participant");
+  const agreementStatus = getBindingAgreementStatus(agreements);
+  const { team, registrationOpen, teamDiscoveryEnabled, milestones, announcements } = data;
+  const { nextAction, teamStatusLabel, eligibilityLabel } = computeDashboardNextAction({
+    profile: profile ?? { programCategory: null, onboardingCompletedAt: null },
+    participant, team, registrationOpen, teamDiscoveryEnabled, ...agreementStatus,
+  });
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <SiteHeader features={features} signedIn canEditContent={ctx.mfaLevel === "aal2" && ctx.roles.includes("organizer")} />
-      <main id="main-content" className="mx-auto w-full max-w-4xl flex-1 px-4 py-12 sm:px-6">
-        <h1 className="text-2xl font-bold text-ross-navy">Participant Dashboard</h1>
-        <p className="mt-2 text-sm text-ink-muted">
-          Signed in as <span className="font-mono">{ctx.email}</span> · MFA level:{" "}
-          <span className="font-mono uppercase">{ctx.mfaLevel}</span>
+    <ParticipantPage user={ctx} event={event} eyebrow="Participant workspace" title="Your dashboard"
+      description={profile?.fullName ? `Welcome, ${profile.fullName}. Track your competition progress and see what comes next.`
+        : "Track your competition progress and see what comes next."}>
+      {ctx.roles.includes("organizer") && (
+        <p className="mb-5">
+          <Link href="/organizer" className={`text-sm ${link}`}>Open the organizer dashboard</Link>
         </p>
-        {ctx.roles.includes("organizer") && (
-          <p className="mt-4">
-            <Link href="/organizer" className="text-sm font-semibold text-ross-navy underline">
-              Open the organizer dashboard
-            </Link>
-          </p>
-        )}
-        <div className="mt-6 rounded-xl border border-surface-border bg-white p-6 shadow-card">
-          {ctx.roles.length === 0 ? (
-            <p className="text-sm text-ink-muted">
-              No active competition role is assigned to this account yet. If you believe this is an
-              error, contact the organizing committee.
-            </p>
-          ) : (
-            <p className="text-sm text-ink-muted">
-              Profile onboarding, team discovery, and registration workflows unlock in R1 once
-              approved by the organizing committee.
-            </p>
-          )}
-        </div>
-      </main>
-      {event && (
-        <SiteFooter contactEmails={event.contactEmails} maizepagesUrl={event.maizepagesUrl} />
       )}
-    </div>
+      <section className="mb-5 rounded-xl border-l-4 border-ross-maize bg-ross-navy p-5 text-white sm:p-6">
+        <h2 className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-ross-maize">Next action</h2>
+        <p className="text-lg font-semibold">{nextAction}</p>
+        {participant && profile && !profile.onboardingCompletedAt && (
+          <Link href="/onboarding" className="mt-2 inline-block text-sm font-semibold text-ross-maize underline">Complete your profile</Link>
+        )}
+        {!profile && <p className="mt-2 text-sm">Sign out and sign in again to finish setting up your account.</p>}
+      </section>
+
+      <div className="grid gap-5 md:grid-cols-2">
+        <section className={card}>
+          <h2 className={title}>Team status</h2>
+          <p className="mb-3 inline-block rounded-full bg-ross-maize-tint px-3 py-1.5 text-sm font-semibold text-ross-navy">{teamStatusLabel}</p>
+          {team && <p className="text-sm font-semibold text-ross-navy">
+            {team.name}{team.teamNumber !== null && ` · ${formatTeamNumber(team.teamNumber)}`}
+          </p>}
+          <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+            Your team registers for the competition here. A MaizePages RSVP is separate and does not register your team.
+          </p>
+        </section>
+
+        <section className={card}>
+          <h2 className={title}>Profile &amp; eligibility</h2>
+          <dl className="space-y-2 text-sm text-ink-muted">
+            <div className="flex flex-wrap gap-x-2"><dt className="font-semibold text-ross-navy">Program:</dt>
+              <dd>{getProgramCategoryLabel(profile?.programCategory ?? null)}</dd></div>
+            <div className="flex flex-wrap gap-x-2"><dt className="font-semibold text-ross-navy">Eligibility:</dt>
+              <dd>{eligibilityLabel}</dd></div>
+            <div className="flex flex-wrap gap-x-2"><dt className="font-semibold text-ross-navy">Agreement:</dt>
+              <dd>{agreementStatus.label}</dd></div>
+          </dl>
+          <div className="mt-4 flex flex-wrap gap-4 text-sm">
+            {participant && profile && <Link href="/profile" className={link}>Edit profile</Link>}
+            <Link href="/agreements" className={link}>Rules &amp; privacy</Link>
+          </div>
+        </section>
+
+        <section className={card}>
+          <h2 className={title}>Approved deadlines &amp; milestones</h2>
+          {milestones.length ? <ul className="divide-y divide-surface-border text-sm">
+            {milestones.map((milestone) => <li key={milestone.id} className="py-2.5 first:pt-0 last:pb-0">
+              <p className="font-semibold text-ross-navy">{milestone.title}</p>
+              <p className="mt-1 text-ink-muted">{milestone.startsAt ? formatEasternTime(milestone.startsAt) : milestone.displayLabel}
+                {milestone.startsAt && milestone.endsAt && ` – ${formatEasternTime(milestone.endsAt)}`}</p>
+              {milestone.location && <p className="mt-1 text-ink-muted">{milestone.location}</p>}
+            </li>)}
+          </ul> : <p className="text-sm text-ink-muted">No approved deadlines or milestones have been published yet.</p>}
+        </section>
+
+        <section className={card}>
+          <h2 className={title}>Announcements</h2>
+          {announcements.length ? <ul className="divide-y divide-surface-border text-sm">
+            {announcements.map((announcement) => <li key={announcement.id} className="py-2.5 first:pt-0 last:pb-0">
+              <p className="font-semibold text-ross-navy">{announcement.title}</p>
+              <p className="mt-1 whitespace-pre-line break-words text-ink-muted">{announcement.body}</p>
+            </li>)}
+          </ul> : <p className="text-sm text-ink-muted">No announcements yet. Check here for updates from the organizers.</p>}
+        </section>
+      </div>
+    </ParticipantPage>
   );
 }

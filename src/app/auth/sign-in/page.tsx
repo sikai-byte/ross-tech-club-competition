@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { SignInForm } from "@/components/sign-in-form";
+import { getAuthenticatedContext } from "@/lib/auth/session";
 import { APPROVED_EVENT_DEFAULTS } from "@/lib/config/event-defaults";
 import { getFeatureFlags } from "@/lib/config/feature-flags";
 import { getPublicEventContent } from "@/lib/content/public-content";
@@ -9,6 +11,8 @@ import { getPublicEventContent } from "@/lib/content/public-content";
 export const dynamic = "force-dynamic";
 
 export default async function SignInPage() {
+  if (await getAuthenticatedContext()) redirect("/dashboard");
+
   let event;
   try {
     event = (await getPublicEventContent())?.event;
