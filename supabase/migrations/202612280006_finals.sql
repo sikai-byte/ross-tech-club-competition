@@ -381,9 +381,12 @@ begin
       v_due := (p_input->>'due')::timestamptz;
       if v_due is null or v_settings.opened_at is not null or (
         exists (select 1 from public.finals_submissions where event_id = p_event)
-        and v_settings.submission_due_at is distinct from v_due
+        and (
+          v_settings.submission_due_at is distinct from v_due
+          or v_settings.live_demo_requested is distinct from coalesce((p_input->>'live_demo_requested')::boolean, false)
+        )
       ) then
-        raise exception 'Set the deadline before accepting finalist submissions.';
+        raise exception 'Set submission settings before accepting finalist submissions.';
       end if;
       insert into public.finals_settings (event_id, submission_due_at, live_demo_requested)
         values (p_event, v_due, coalesce((p_input->>'live_demo_requested')::boolean, false))
@@ -498,6 +501,9 @@ begin
         if v_rubric is null then raise exception 'Save a finals rubric version first.'; end if;
         if p_action = 'assign' and v_submission.access_checked_at is null then
           raise exception 'Check repository and link accessibility before assigning judges.';
+        end if;
+        if p_action = 'assign' and v_settings.live_demo_requested and v_submission.live_demo_url is null then
+          raise exception 'This submission is missing the required live demo URL.';
         end if;
         v_judge := (p_input->>'judge')::uuid;
         if not public.kickoff_has_role(p_event, v_judge, 'judge') then raise exception 'Active judge not found.'; end if;
