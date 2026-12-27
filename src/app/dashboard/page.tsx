@@ -2,8 +2,10 @@ import { redirect } from "next/navigation";
 import { getAuthenticatedContext } from "@/lib/auth/session";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { APPROVED_EVENT_DEFAULTS } from "@/lib/config/event-defaults";
 import { getFeatureFlags } from "@/lib/config/feature-flags";
+import { getPublicEventContent } from "@/lib/content/public-content";
+
+export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
   const ctx = await getAuthenticatedContext();
@@ -11,6 +13,7 @@ export default async function DashboardPage() {
     redirect("/auth/sign-in");
   }
 
+  const content = await getPublicEventContent();
   const features = getFeatureFlags();
 
   return (
@@ -36,7 +39,9 @@ export default async function DashboardPage() {
           )}
         </div>
       </main>
-      <SiteFooter contactEmails={APPROVED_EVENT_DEFAULTS.contactEmails} />
+      {content && (
+        <SiteFooter contactEmails={content.event.contactEmails} maizepagesUrl={content.event.maizepagesUrl} />
+      )}
     </div>
   );
 }

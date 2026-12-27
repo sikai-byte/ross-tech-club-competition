@@ -2,10 +2,13 @@ import Link from "next/link";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { SignInForm } from "@/components/sign-in-form";
-import { APPROVED_EVENT_DEFAULTS } from "@/lib/config/event-defaults";
 import { getFeatureFlags } from "@/lib/config/feature-flags";
+import { getPublicEventContent } from "@/lib/content/public-content";
 
-export default function SignInPage() {
+export const dynamic = "force-dynamic";
+
+export default async function SignInPage() {
+  const content = await getPublicEventContent();
   const features = getFeatureFlags();
 
   return (
@@ -19,7 +22,9 @@ export default function SignInPage() {
           </Link>
         </p>
       </main>
-      <SiteFooter contactEmails={APPROVED_EVENT_DEFAULTS.contactEmails} />
+      {content && (
+        <SiteFooter contactEmails={content.event.contactEmails} maizepagesUrl={content.event.maizepagesUrl} />
+      )}
     </div>
   );
 }
