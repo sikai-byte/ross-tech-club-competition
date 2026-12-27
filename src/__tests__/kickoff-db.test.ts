@@ -65,7 +65,7 @@ describe("kickoff permissions and releases on PostgreSQL", () => {
     expect(await db.sql("select 1 from public.audit_events where action = 'kickoff.lock'")).toEqual([]);
   });
 
-  it("publishes saved event copy without restoring a stale registration window after kickoff lock", async () => {
+  it("rejects registration window edits after kickoff lock without discarding the draft, then publishes copy alone", async () => {
     await db.as(organizer, `insert into public.event_content_drafts (event_id, copy)
       select id, jsonb_build_object(
         'name', name, 'term_label', term_label, 'tagline', 'Updated contest tagline',
@@ -78,7 +78,21 @@ describe("kickoff permissions and releases on PostgreSQL", () => {
     expect(draft?.copy.registration_enabled).toBe(true);
 
     await mutate("lock", { reason: "Kickoff roster freeze" });
-    await db.rpc(organizer, "publish_event_copy", EVENT_ID, draft!.copy);
+    const { registration_enabled, registration_open_at, registration_close_at, ...copy } = draft!.copy;
+    for (const change of [
+      { registration_enabled },
+      { registration_open_at: registration_open_at ?? "2027-01-01T12:00:00Z" },
+      { registration_close_at },
+    ]) {
+      await expect(db.rpc(organizer, "publish_event_copy", EVENT_ID, { ...copy, ...change }))
+        .rejects.toMatchObject({ code: "PT409", message: expect.stringContaining("Registration is locked at kickoff") });
+    }
+    expect(await db.as(organizer, "select copy from public.event_content_drafts where event_id = $1", [EVENT_ID]))
+      .toEqual([draft]);
+    expect(await db.sql("select tagline from public.events where id = $1", [EVENT_ID]))
+      .not.toEqual([{ tagline: "Updated contest tagline" }]);
+
+    await db.rpc(organizer, "publish_event_copy", EVENT_ID, copy);
 
     expect(await db.sql(`select tagline, registration_enabled, registration_close_at = kickoff_locked_at as cutoff_matches_lock
       from public.events where id = $1`, [EVENT_ID])).toEqual([

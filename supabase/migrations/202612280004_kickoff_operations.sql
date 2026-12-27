@@ -38,19 +38,30 @@ begin
     prize_copy = p_copy->>'prize_copy',
     maizepages_url = p_copy->>'maizepages_url',
     contact_emails = array(select jsonb_array_elements_text(p_copy->'contact_emails')),
-    registration_enabled = case when kickoff_locked_at is null and p_copy ? 'registration_enabled'
+    registration_enabled = case when p_copy ? 'registration_enabled'
       then (p_copy->>'registration_enabled')::boolean else registration_enabled end,
-    registration_open_at = case when kickoff_locked_at is null and p_copy ? 'registration_open_at'
+    registration_open_at = case when p_copy ? 'registration_open_at'
       then (p_copy->>'registration_open_at')::timestamptz else registration_open_at end,
-    registration_close_at = case when kickoff_locked_at is null and p_copy ? 'registration_close_at'
+    registration_close_at = case when p_copy ? 'registration_close_at'
       then (p_copy->>'registration_close_at')::timestamptz else registration_close_at end,
     max_registered_participants = case when p_copy ? 'max_registered_participants'
       then (p_copy->>'max_registered_participants')::integer else max_registered_participants end,
     waitlist_enabled = case when p_copy ? 'waitlist_enabled'
       then (p_copy->>'waitlist_enabled')::boolean else waitlist_enabled end
-  where id = p_event_id;
+  where id = p_event_id and (kickoff_locked_at is null or (
+    (not (p_copy ? 'registration_enabled') or
+      registration_enabled is not distinct from (p_copy->>'registration_enabled')::boolean)
+    and (not (p_copy ? 'registration_open_at') or
+      registration_open_at is not distinct from (p_copy->>'registration_open_at')::timestamptz)
+    and (not (p_copy ? 'registration_close_at') or
+      registration_close_at is not distinct from (p_copy->>'registration_close_at')::timestamptz)
+  ));
 
   if not found then
+    if exists (select 1 from public.events where id = p_event_id and kickoff_locked_at is not null) then
+      raise exception 'Registration is locked at kickoff. Reload the editor to publish copy changes.'
+        using errcode = 'PT409';
+    end if;
     raise no_data_found;
   end if;
 

@@ -92,6 +92,16 @@ describe("public event content", () => {
     filter.mockClear();
     expect(await getOrganizerEventContent()).toEqual({ ...bundle, event: published, eventDraft: draft });
     expect(filter).not.toHaveBeenCalledWith("faq_items", "publication_status", "approved");
+
+    vi.stubEnv("NEXT_PUBLIC_FEATURE_RESOURCES", "true");
+    try {
+      const kickoffLockedAt = "2027-01-20T17:00:00Z";
+      rows.events = { data: toDatabaseFields({ ...published, kickoffLockedAt }) };
+      expect(await getOrganizerEventContent()).toMatchObject({ kickoffLockedAt });
+      expect((await getPublicEventContent())?.event).not.toHaveProperty("kickoffLockedAt");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("does not substitute static content for a missing configured event or for a storage error", async () => {

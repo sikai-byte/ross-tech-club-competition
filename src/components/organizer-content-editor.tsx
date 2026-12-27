@@ -48,6 +48,7 @@ const registrationFields: Field[] = [
   { key: "registrationCloseAt", label: "Registration cutoff (ET)", type: "timestamp", hint: dateHint },
   { key: "maxRegisteredParticipants", label: "Maximum registered participants", type: "number", min: 1, hint: "Leave blank for no cap." },
 ];
+const registrationWindowFields = ["registrationEnabled", "registrationOpenAt", "registrationCloseAt"];
 
 const easternTime = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Detroit", year: "numeric", month: "2-digit", day: "2-digit",
@@ -107,26 +108,28 @@ function StatusPill({ status }: { status: PublicationStatus }) {
   return <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${color}`}>{statusLabels[status]}</span>;
 }
 
-function EditorFields({ fields, values, errors, prefix = "" }: {
+function EditorFields({ fields, values, errors, prefix = "", disabledFields = [] }: {
   fields: Field[];
   values: Record<string, unknown>;
   errors?: Record<string, string>;
   prefix?: string;
+  disabledFields?: string[];
 }) {
   const inputStyle = "mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-sm text-ross-navy outline-offset-2 focus-visible:outline-2 focus-visible:outline-ross-maize";
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       {fields.map(({ key, label, hint, type, options, required, min }) => {
+        const disabled = disabledFields.includes(key);
         const raw = values[key];
         const value = type === "timestamp" && typeof raw === "string" ? formatEasternTimestamp(raw)
           : Array.isArray(raw) ? raw.join(", ") : String(raw ?? (type === "number" && min === undefined ? 0 : ""));
         const error = errors?.[prefix + key] ?? Object.entries(errors ?? {}).find(([path]) => path.startsWith(prefix + key + "."))?.[1];
-        const describedBy = [hint && `${key}-hint`, error && `${key}-error`].filter(Boolean).join(" ") || undefined;
-        const props = { id: key, name: key, required, className: inputStyle, "aria-describedby": describedBy, "aria-invalid": Boolean(error) };
+        const describedBy = [disabled && "registration-locked", hint && !disabled && `${key}-hint`, error && `${key}-error`].filter(Boolean).join(" ") || undefined;
+        const props = { id: key, name: key, required, disabled, className: inputStyle, "aria-describedby": describedBy, "aria-invalid": Boolean(error) };
         return (
           <div key={key} className={type === "textarea" ? "sm:col-span-2" : ""}>
             {type === "checkbox" ? (
-              <label htmlFor={key} className="flex cursor-pointer items-center gap-3 rounded-md border border-slate-300 p-3 text-sm font-semibold text-ross-navy">
+              <label htmlFor={key} className={`flex items-center gap-3 rounded-md border border-slate-300 p-3 text-sm font-semibold text-ross-navy ${disabled ? "" : "cursor-pointer"}`}>
                 <input {...props} type="checkbox" defaultChecked={raw === true} className="h-5 w-5 accent-ross-navy" />
                 {label}
               </label>
@@ -140,7 +143,7 @@ function EditorFields({ fields, values, errors, prefix = "" }: {
                   {Object.entries(options).map(([option, text]) => <option key={option} value={option}>{text}</option>)}
                 </select>
               ) : <input {...props} type={type === "timestamp" ? "text" : type ?? "text"} min={min} defaultValue={value} />}
-            {hint && <p id={`${key}-hint`} className="mt-1 text-xs text-ink-muted">{hint}</p>}
+            {hint && !disabled && <p id={`${key}-hint`} className="mt-1 text-xs text-ink-muted">{hint}</p>}
             {error && <p id={`${key}-error`} className="mt-1 text-sm text-red-800">{error}</p>}
           </div>
         );
@@ -165,6 +168,13 @@ export function OrganizerContentEditor({ initialContent, preview }: {
   const items = tab === "event" ? [] : content[tab];
   const selected = items.find((item) => item.id === selectedId);
   const eventValues = { ...content.event, ...content.eventDraft };
+  const registrationLocked = Boolean(content.kickoffLockedAt);
+  const registrationValues = registrationLocked ? {
+    ...eventValues,
+    registrationEnabled: content.event.registrationEnabled,
+    registrationOpenAt: content.event.registrationOpenAt,
+    registrationCloseAt: content.event.registrationCloseAt,
+  } : eventValues;
 
   function openTab(next: Tab) {
     setTab(next);
@@ -223,10 +233,12 @@ export function OrganizerContentEditor({ initialContent, preview }: {
         action,
         copy: {
           ...copy,
-          registrationEnabled: formData.has("registrationEnabled"),
+          ...(!registrationLocked ? {
+            registrationEnabled: formData.has("registrationEnabled"),
+            registrationOpenAt: formData.get("registrationOpenAt"),
+            registrationCloseAt: formData.get("registrationCloseAt"),
+          } : {}),
           waitlistEnabled: formData.has("waitlistEnabled"),
-          registrationOpenAt: formData.get("registrationOpenAt"),
-          registrationCloseAt: formData.get("registrationCloseAt"),
           maxRegisteredParticipants: capacity === "" ? null : Number(capacity),
         },
       });
@@ -326,8 +338,11 @@ export function OrganizerContentEditor({ initialContent, preview }: {
                   <EditorFields fields={eventFields} values={eventValues} errors={feedback?.fieldErrors} prefix="copy." />
                   <section aria-labelledby="registration-settings" className="mt-6 border-t border-surface-border pt-5">
                     <h3 id="registration-settings" className="font-bold text-ross-navy">Registration &amp; Capacity</h3>
-                    <p className="mb-4 mt-1 text-sm text-ink-muted">Published settings apply to the competition. Leave dates blank for an open-ended window.</p>
-                    <EditorFields fields={registrationFields} values={eventValues} errors={feedback?.fieldErrors} prefix="copy." />
+                    {registrationLocked
+                      ? <p id="registration-locked" className="mb-4 mt-1 text-sm text-ink-muted">Locked at kickoff. The registration window and open setting cannot be changed.</p>
+                      : <p className="mb-4 mt-1 text-sm text-ink-muted">Published settings apply to the competition. Leave dates blank for an open-ended window.</p>}
+                    <EditorFields key={String(registrationLocked)} fields={registrationFields} values={registrationValues}
+                      disabledFields={registrationLocked ? registrationWindowFields : []} errors={feedback?.fieldErrors} prefix="copy." />
                   </section>
                 </>
               ) : <EditorFields fields={itemFields[tab]} values={{ ...selected }} errors={feedback?.fieldErrors} />}
