@@ -220,6 +220,12 @@ describe("team review and exceptions", () => {
     expect(await team(a)).toEqual({ status: "registered", team_number: 1 });
   });
 
+  it("counts both MBA tracks when registering teams with master's students", async () => {
+    const t = await addTeam(4, ["remote_mba", "weekend_mba", "one_year_masters", "one_year_masters"]);
+    await setStatus(t, "register");
+    expect(await team(t)).toEqual({ status: "registered", team_number: 1 });
+  });
+
   it.each([
     ["three members", ["mba", "mba", "mba"], true, "team_size"],
     ["an undeclared program", ["mba", "mba", "mba", null], true, "undeclared_program"],

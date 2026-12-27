@@ -1,4 +1,5 @@
 import { REQUIRED_TEAM_SIZE } from "@/lib/domain/eligibility";
+import { PROGRAM_CATEGORY_LABELS } from "@/lib/domain/programs";
 import type { ProgramCategory } from "@/lib/domain/types";
 import type { TeamWorkspace } from "@/lib/teams/types";
 
@@ -72,16 +73,8 @@ export function getParticipantStatus({
 }
 
 export function formatProgram(program: ProgramCategory | null): string {
-  switch (program) {
-    case "mba":
-      return "MBA";
-    case "one_year_masters":
-      return "One-year master's";
-    case "other_needs_review":
-      return "Other (needs review)";
-    default:
-      return "Program not declared";
-  }
+  if (program === "other_needs_review") return "Other (needs review)";
+  return program ? PROGRAM_CATEGORY_LABELS[program] : "Program not declared";
 }
 
 export function formatEasternTime(iso: string): string {

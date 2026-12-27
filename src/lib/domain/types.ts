@@ -1,6 +1,6 @@
 export type EventStatus = "draft" | "published" | "archived";
 export type PublicationStatus = "draft" | "approved" | "archived";
-export type ProgramCategory = "mba" | "one_year_masters" | "other_needs_review";
+export type ProgramCategory = "mba" | "remote_mba" | "weekend_mba" | "one_year_masters" | "other_needs_review";
 export type RoleType = "participant" | "judge" | "organizer";
 export type TeamStatus = "forming" | "pending_review" | "registered" | "locked" | "withdrawn";
 export type MembershipRole = "captain" | "member";

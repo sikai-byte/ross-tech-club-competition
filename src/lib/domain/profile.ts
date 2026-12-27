@@ -1,19 +1,14 @@
 import { z } from "zod";
 import { evaluateOnboardingEligibility } from "@/lib/auth/policy";
 import { REQUIRED_TEAM_SIZE } from "@/lib/domain/eligibility";
+import { MBA_PROGRAM_CATEGORIES, matchesMastersProgram, PROGRAM_CATEGORY_LABELS, ROSS_MASTERS_PROGRAMS } from "@/lib/domain/programs";
 import type { ProgramCategory, TeamStatus, UserProfile } from "@/lib/domain/types";
-
-export const PROGRAM_CATEGORY_LABELS: Record<ProgramCategory, string> = {
-  mba: "MBA",
-  one_year_masters: "One-year master's",
-  other_needs_review: "Other / needs review",
-};
 
 const tags = z.array(z.string().trim().min(1).max(50)).max(15);
 
 export const profileUpdateSchema = z.object({
   fullName: z.string().trim().min(2).max(120),
-  programCategory: z.enum(["mba", "one_year_masters", "other_needs_review"]),
+  programCategory: z.enum([...MBA_PROGRAM_CATEGORIES, "one_year_masters"]),
   programDetail: z.string().trim().max(120).optional(),
   graduationYear: z.number().int().min(2020).max(2040).nullable().optional(),
   priorIndustry: z.string().trim().max(120).optional(),
@@ -23,7 +18,11 @@ export const profileUpdateSchema = z.object({
   skills: tags,
   interests: tags,
   discoverableOptIn: z.boolean(),
-}).strict();
+}).strict().refine(
+  ({ programCategory, programDetail }) => programCategory !== "one_year_masters" ||
+    ROSS_MASTERS_PROGRAMS.some((name) => matchesMastersProgram(name, programDetail ?? null)),
+  { path: ["programCategory"], message: "Select a listed Ross one-year master's program." },
+);
 
 export function getProgramCategoryLabel(category: ProgramCategory | null) {
   return category ? PROGRAM_CATEGORY_LABELS[category] : "Not declared";
