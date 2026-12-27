@@ -154,38 +154,40 @@ $$;
 create function public.closeout_upsert_handoff(p_event uuid, p_user uuid, p_aal text, p_team_id uuid, p_input jsonb)
 returns void language plpgsql security definer set search_path = public
 as $$
+declare
+  v_created boolean;
+  v_consent boolean;
+  v_security boolean;
+  v_scope text;
 begin
   perform public.closeout_is_mfa_organizer(p_event, p_user, p_aal);
   if not public.closeout_eligible(p_event, p_team_id) then
     raise exception 'Only finalist or award-winning teams are eligible for handoff.';
   end if;
 
-  insert into public.sponsor_handoff_items as h (event_id, team_id, team_consent_verified, team_consent_note,
-    team_consent_verified_at, security_review_passed, security_review_note, security_review_passed_at,
-    agreement_scope_verified, sponsor_repo_access_approved, sponsor_repo_access_scope, sponsor_access_granted_at,
-    public_repo_visibility_approved, public_repo_url, handoff_notes, updated_by)
-  values (p_event, p_team_id, coalesce((p_input->>'team_consent_verified')::boolean, false),
-    coalesce(trim(p_input->>'team_consent_note'), ''), case when (p_input->>'team_consent_verified')::boolean then now() end,
-    coalesce((p_input->>'security_review_passed')::boolean, false), coalesce(trim(p_input->>'security_review_note'), ''),
-    case when (p_input->>'security_review_passed')::boolean then now() end,
-    coalesce((p_input->>'agreement_scope_verified')::boolean, false),
-    coalesce((p_input->>'sponsor_repo_access_approved')::boolean, false), coalesce(p_input->>'sponsor_repo_access_scope', 'none'),
-    case when (p_input->>'sponsor_access_granted')::boolean then now() end,
-    coalesce((p_input->>'public_repo_visibility_approved')::boolean, false), nullif(trim(p_input->>'public_repo_url'), ''),
-    coalesce(trim(p_input->>'handoff_notes'), ''), p_user)
-  on conflict (event_id, team_id) do update set
-    team_consent_verified = excluded.team_consent_verified, team_consent_note = excluded.team_consent_note,
-    team_consent_verified_at = case when excluded.team_consent_verified then coalesce(h.team_consent_verified_at, now()) end,
-    security_review_passed = excluded.security_review_passed, security_review_note = excluded.security_review_note,
-    security_review_passed_at = case when excluded.security_review_passed then coalesce(h.security_review_passed_at, now()) end,
-    agreement_scope_verified = excluded.agreement_scope_verified,
-    sponsor_repo_access_approved = excluded.sponsor_repo_access_approved,
-    sponsor_repo_access_scope = excluded.sponsor_repo_access_scope,
-    sponsor_access_granted_at = case when excluded.sponsor_access_granted_at is not null then
-      case when h.sponsor_repo_access_scope = excluded.sponsor_repo_access_scope
-      then coalesce(h.sponsor_access_granted_at, now()) else now() end end,
-    public_repo_visibility_approved = excluded.public_repo_visibility_approved, public_repo_url = excluded.public_repo_url,
-    handoff_notes = excluded.handoff_notes, updated_by = p_user, updated_at = now();
+  v_consent := coalesce((p_input->>'team_consent_verified')::boolean, false);
+  v_security := coalesce((p_input->>'security_review_passed')::boolean, false);
+  v_scope := coalesce(p_input->>'sponsor_repo_access_scope', 'none');
+
+  insert into public.sponsor_handoff_items (event_id, team_id)
+  values (p_event, p_team_id) on conflict (event_id, team_id) do nothing;
+  v_created := found;
+
+  update public.sponsor_handoff_items as h set
+    team_consent_verified = v_consent, team_consent_note = coalesce(trim(p_input->>'team_consent_note'), ''),
+    team_consent_verified_at = case when v_consent then coalesce(h.team_consent_verified_at, now()) end,
+    security_review_passed = v_security, security_review_note = coalesce(trim(p_input->>'security_review_note'), ''),
+    security_review_passed_at = case when v_security then coalesce(h.security_review_passed_at, now()) end,
+    agreement_scope_verified = coalesce((p_input->>'agreement_scope_verified')::boolean, false),
+    sponsor_repo_access_approved = coalesce((p_input->>'sponsor_repo_access_approved')::boolean, false),
+    sponsor_repo_access_scope = v_scope,
+    sponsor_access_granted_at = case
+      when (p_input->>'sponsor_access_granted')::boolean and (v_created or h.sponsor_repo_access_scope = v_scope)
+      then coalesce(h.sponsor_access_granted_at, now()) end,
+    public_repo_visibility_approved = coalesce((p_input->>'public_repo_visibility_approved')::boolean, false),
+    public_repo_url = nullif(trim(p_input->>'public_repo_url'), ''),
+    handoff_notes = coalesce(trim(p_input->>'handoff_notes'), ''), updated_by = p_user, updated_at = now()
+  where h.event_id = p_event and h.team_id = p_team_id;
 
   insert into public.audit_events (event_id, actor_user_id, action, target_type, target_id, metadata)
   values (p_event, p_user, 'closeout.upsert_handoff', 'team', p_team_id,

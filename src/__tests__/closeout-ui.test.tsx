@@ -71,6 +71,25 @@ it("renders the organizer controls and shows success and errors from a checklist
   expect(await screen.findByRole("alert")).toHaveTextContent("Verify the agreement first.");
 });
 
+it("clears the grant checkbox when refreshed state shows that the scope changed", async () => {
+  const item = {
+    team_id: "one", sponsor_repo_access_scope: "sponsor_read_only", sponsor_access_granted_at: "2027-02-26T12:00:00Z",
+  };
+  mocks.rpc.mockResolvedValueOnce({ data: { ...state, handoff_items: [item] }, error: null });
+  const view = render(await OrganizerCloseoutPage());
+  fireEvent.click(screen.getAllByText(/Loop Studio/)[0]!);
+  const grant = () => screen.getByLabelText("Record access already granted outside the platform");
+  expect(grant()).toBeChecked();
+  fireEvent.click(grant());
+  fireEvent.click(grant());
+
+  mocks.rpc.mockResolvedValueOnce({ error: null, data: { ...state, handoff_items: [{
+    ...item, sponsor_repo_access_scope: "club_mediated_handoff", sponsor_access_granted_at: null,
+  }] } });
+  view.rerender(await OrganizerCloseoutPage());
+  expect(grant()).not.toBeChecked();
+});
+
 it("renders informative empty and load-error organizer states", async () => {
   mocks.rpc.mockResolvedValueOnce({ data: { ...state, teams: [] }, error: null });
   const view = render(await OrganizerCloseoutPage());

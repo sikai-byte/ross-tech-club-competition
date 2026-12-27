@@ -96,7 +96,8 @@ function HandoffForm({ team, item }: { team: CloseoutTeam; item?: HandoffItem })
               <option value="club_mediated_handoff">Club-mediated handoff</option>
             </select>
           </label>
-          <Check name="sponsor_access_granted" label="Record access already granted outside the platform"
+          <Check key={`${item?.sponsor_repo_access_scope ?? "none"}:${item?.sponsor_access_granted_at ?? ""}`}
+            name="sponsor_access_granted" label="Record access already granted outside the platform"
             value={Boolean(item?.sponsor_access_granted_at)} />
           {item?.sponsor_access_granted_at && <p className={descriptionStyle}>
             Recorded {formatEasternTime(item.sponsor_access_granted_at)}.

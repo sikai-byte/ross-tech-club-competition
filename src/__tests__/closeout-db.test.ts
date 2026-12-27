@@ -119,6 +119,32 @@ it("enforces separate sponsor and public decisions and filters private/unapprove
   expect(records.toLowerCase()).not.toContain("captain");
 });
 
+it("clears a recorded sponsor grant on any scope change and requires reconfirmation", async () => {
+  const team = await finalist("Handoff finalist");
+  const handoff = (scope: string) => command("upsert_handoff", team.id, {
+    ...consentAndSecurity, agreement_scope_verified: true, sponsor_repo_access_approved: scope !== "none",
+    sponsor_repo_access_scope: scope, sponsor_access_granted: true,
+  });
+  const saved = async () => (await state()).handoff_items[0];
+
+  await handoff("sponsor_read_only");
+  const firstGrant = (await saved())?.sponsor_access_granted_at;
+  expect(firstGrant).toEqual(expect.any(String));
+  await handoff("sponsor_read_only");
+  expect((await saved())?.sponsor_access_granted_at).toBe(firstGrant);
+
+  await handoff("club_mediated_handoff");
+  expect(await saved()).toMatchObject({
+    sponsor_repo_access_scope: "club_mediated_handoff", sponsor_access_granted_at: null,
+  });
+  await handoff("club_mediated_handoff");
+  expect((await saved())?.sponsor_access_granted_at).toEqual(expect.any(String));
+
+  await handoff("none");
+  expect(await saved()).toMatchObject({ sponsor_repo_access_scope: "none", sponsor_access_granted_at: null });
+  await expect(handoff("none")).rejects.toThrow(/grant_approval/);
+});
+
 it("records a purge, archives registration, rolls over clean settings, and keeps audit append-only", async () => {
   await finalist("Existing finalist");
   await db.sql("update public.events set max_registered_participants = 48, waitlist_enabled = true where id = $1", [EVENT_ID]);
