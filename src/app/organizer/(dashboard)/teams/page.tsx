@@ -17,7 +17,7 @@ import {
   ACTION_LABELS,
   buildTeams,
   filterTeams,
-  PROGRAM_LABELS,
+  PROGRAM_FILTER_OPTIONS,
   TEAM_STATUS_LABELS,
   type RosterFilters,
 } from "@/lib/organizer/roster";
@@ -48,7 +48,7 @@ export default async function TeamsPage({
           Search team or member
           <input type="search" name="q" defaultValue={filters.q ?? ""} className={`mt-1 ${inputClass}`} />
         </label>
-        <Select name="program" label="Member program" value={filters.program} options={Object.entries(PROGRAM_LABELS)} />
+        <Select name="program" label="Member program" value={filters.program} options={PROGRAM_FILTER_OPTIONS} />
         <Select name="status" label="Status" value={filters.status} options={statuses} />
         <Select
           name="action"

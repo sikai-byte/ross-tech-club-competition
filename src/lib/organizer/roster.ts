@@ -1,5 +1,6 @@
 import { evaluateOnboardingEligibility } from "@/lib/auth/policy";
 import { evaluateTeamRegistrationEligibility } from "@/lib/domain/eligibility";
+import { PROGRAM_CATEGORY_LABELS } from "@/lib/domain/programs";
 import type { ProgramCategory, TeamStatus } from "@/lib/domain/types";
 import type {
   InvitationRow,
@@ -10,11 +11,12 @@ import type {
 } from "@/lib/organizer/data";
 
 export const PROGRAM_LABELS: Record<ProgramCategory | "undeclared", string> = {
-  mba: "MBA",
-  one_year_masters: "One-year master's",
-  other_needs_review: "Other / needs review",
+  ...PROGRAM_CATEGORY_LABELS,
   undeclared: "Undeclared",
 };
+
+export const PROGRAM_FILTER_OPTIONS = Object.entries(PROGRAM_LABELS)
+  .filter(([category]) => category !== "other_needs_review");
 
 /** Names the specific one-year master's degree when the student has given it. */
 export function programLabel(profile: Pick<ProfileRow, "program_category" | "program_detail">): string {

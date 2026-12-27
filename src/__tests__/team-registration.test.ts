@@ -46,6 +46,7 @@ describe("P0.3 acceptance: eligibility and composition", () => {
   it.each([
     ["4 MBAs", FOUR_MBAS],
     ["2 MBAs and 2 one-year master's", ["mba", "mba", "one_year_masters", "one_year_masters"]],
+    ["Remote MBA, Weekend MBA and 2 one-year master's", ["remote_mba", "weekend_mba", "one_year_masters", "one_year_masters"]],
   ] as [string, ProgramCategory[]][])("registers a valid team of %s", async (_, programs) => {
     const team = await db.team(programs);
     expect(await db.rpc(team.captain, "request_registration", team.id)).toBe("pending_review");
@@ -63,6 +64,7 @@ describe("P0.3 acceptance: eligibility and composition", () => {
 
   it.each([
     ["1 MBA and 3 one-year master's", ["mba", ...Array(3).fill("one_year_masters")], COMPOSITION],
+    ["1 Weekend MBA and 3 one-year master's", ["weekend_mba", ...Array(3).fill("one_year_masters")], COMPOSITION],
     ["3 people", ["mba", "mba", "mba"], SIZE],
     ["an undeclared program", ["mba", "mba", "mba", null], /declare their degree program/],
     ["an unreviewed program", ["mba", "mba", "mba", "other_needs_review"], /organizer eligibility/],
@@ -111,11 +113,13 @@ describe("P0.3 acceptance: eligibility and composition", () => {
   });
 
   it("agrees with the TypeScript eligibility helper for every program mix", async () => {
-    const kinds: ProgramCategory[] = ["mba", "one_year_masters"];
+    const mbaTracks = ["mba", "remote_mba", "weekend_mba"] as const;
     for (let size = 3; size <= 4; size++) {
       for (let mbas = 0; mbas <= size; mbas++) {
         await db.reset();
-        const programs = Array.from({ length: size }, (_, i) => kinds[i < mbas ? 0 : 1]!);
+        const programs = Array.from({ length: size }, (_, i) =>
+          i < mbas ? mbaTracks[i % mbaTracks.length]! : "one_year_masters" as const
+        );
         const team = await db.team(programs);
         const expected = evaluateTeamRegistrationEligibility({
           members: programs.map((programCategory) => createSyntheticMember({ programCategory })),
@@ -791,5 +795,16 @@ describe("P0.3 team finder and privacy", () => {
     await change(team.others[0]!);
     await db.rpc(team.captain, "request_registration", team.id);
     await expect(change(team.others[1]!)).rejects.toThrow(/cannot change/);
+  });
+
+  it("allows a member with a locked legacy program to update their bio", async () => {
+    const team = await db.team(["mba", "mba", "mba", "other_needs_review"]);
+    const student = team.others[2]!;
+    await db.rpc(await organizer(), "organizer_override_registration", team.id, "Approved by committee");
+    await expect(db.as(student, "update public.profiles set program_category = 'mba' where id = $1", [student.id]))
+      .rejects.toThrow(/cannot change/);
+    const rows = await db.as(student, `update public.profiles set bio = 'Updated bio'
+      where id = $1 returning program_category, bio`, [student.id]);
+    expect(rows).toEqual([{ program_category: "other_needs_review", bio: "Updated bio" }]);
   });
 });

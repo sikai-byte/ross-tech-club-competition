@@ -297,5 +297,12 @@ describe("Authentication & RBAC Policy", () => {
       const mba = evaluateOnboardingEligibility({ programCategory: "mba" });
       expect(mba.eligible).toBe(true);
     });
+
+    it.each(["remote_mba", "weekend_mba"] as const)("recognizes %s as eligible", (programCategory) => {
+      expect(evaluateOnboardingEligibility({ programCategory })).toEqual({
+        eligible: true,
+        status: "eligible_self_declared",
+      });
+    });
   });
 });

@@ -13,19 +13,21 @@ beforeEach(() => vi.stubGlobal("React", React));
 afterEach(() => vi.unstubAllGlobals());
 
 describe("degree program selection", () => {
-  it("lists all four Ross master's programs alongside the existing choices", () => {
+  it("lists all four Ross master's programs and all three MBA options", () => {
     render(<ProfileForm profile={profile} onboarding synthetic />);
     for (const name of [
       "MBA",
+      "Remote MBA",
+      "Weekend MBA",
       "Master of Management (MM)",
       "Master of Accounting (MAcc)",
       "Master of Supply Chain Management (MSCM)",
       "Master of Business Analytics (MBAn)",
-      "One-year master's (not listed)",
-      "Other / needs review",
     ]) {
       expect(screen.getByRole("option", { name })).toBeDefined();
     }
+    expect(screen.queryByRole("option", { name: "One-year master's (not listed)" })).toBeNull();
+    expect(screen.queryByRole("option", { name: "Other / needs review" })).toBeNull();
     expect((screen.getByLabelText("Degree program") as HTMLSelectElement).value).toBe("");
   });
 
@@ -53,7 +55,7 @@ describe("degree program selection", () => {
 
   it.each([
     ["Master of Management (MM)", "mba"],
-    ["Master of Management", "one_year_masters"],
+    ["Master of Management", "weekend_mba"],
   ])("clears the saved %s detail before submitting a switch to %s", async (detail, next) => {
     const fetch = vi.fn().mockResolvedValue({ ok: true });
     vi.stubGlobal("fetch", fetch);
@@ -66,6 +68,34 @@ describe("degree program selection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
     await screen.findByRole("status");
     expect(JSON.parse(fetch.mock.calls[0]?.[1].body)).toMatchObject({ programCategory: next, programDetail: "" });
+  });
+
+  it.each(["remote_mba", "weekend_mba"] as const)("preselects and saves an existing %s profile", async (programCategory) => {
+    const fetch = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal("fetch", fetch);
+    render(<ProfileForm profile={{ ...profile, programCategory, programDetail: null }} />);
+    expect((screen.getByLabelText("Degree program") as HTMLSelectElement).value).toBe(programCategory);
+    fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
+    await screen.findByRole("status");
+    expect(JSON.parse(fetch.mock.calls[0]?.[1].body)).toMatchObject({ programCategory });
+  });
+
+  it.each([
+    { programCategory: "other_needs_review", programDetail: null },
+    { programCategory: "one_year_masters", programDetail: "Unlisted degree" },
+  ] as const)("saves unrelated edits without changing the legacy declaration %o", async (legacy) => {
+    const fetch = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal("fetch", fetch);
+    render(<ProfileForm profile={{ ...profile, ...legacy }} />);
+    expect((screen.getByLabelText("Degree program") as HTMLSelectElement).value).toBe("");
+    expect(screen.getByRole("option", { name: "Keep current degree program" })).toBeDefined();
+    fireEvent.change(screen.getByLabelText("Short bio"), { target: { value: "Updated bio" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
+    await screen.findByRole("status");
+    const body = JSON.parse(fetch.mock.calls[0]?.[1].body);
+    expect(body).toMatchObject({ bio: "Updated bio" });
+    expect(body).not.toHaveProperty("programCategory");
+    expect(body).not.toHaveProperty("programDetail");
   });
 
   it("keeps custom detail when trying a named option and switching back", () => {

@@ -1,3 +1,4 @@
+import { MBA_PROGRAM_CATEGORIES } from "@/lib/domain/programs";
 import type { TeamMemberSnapshot } from "@/lib/domain/types";
 
 export const REQUIRED_TEAM_SIZE = 4;
@@ -43,7 +44,9 @@ export function evaluateTeamRegistrationEligibility(
   const reasons: string[] = [];
 
   const acceptedMembers = input.members.filter((m) => m.status === "accepted");
-  const mbaCount = acceptedMembers.filter((m) => m.programCategory === "mba").length;
+  const mbaCount = acceptedMembers.filter(
+    (m) => MBA_PROGRAM_CATEGORIES.some((category) => category === m.programCategory)
+  ).length;
   const oneYearMastersCount = acceptedMembers.filter(
     (m) => m.programCategory === "one_year_masters"
   ).length;

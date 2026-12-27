@@ -42,9 +42,8 @@ const profileRow = {
   discoverable_opt_in: false,
   onboarding_completed_at: acceptedAt,
 };
-const profileInput = {
+const profileEditFields = {
   fullName: profileRow.full_name,
-  programCategory: "mba",
   skills: [],
   interests: [],
   discoverableOptIn: false,
@@ -53,6 +52,7 @@ const profileInput = {
   priorIndustry: profileRow.prior_industry,
   targetIndustry: profileRow.target_industry,
 };
+const profileInput = { ...profileEditFields, programCategory: "mba" };
 
 function request(path: string, method: "PUT" | "POST", body: unknown) {
   return new Request(`http://localhost${path}`, {
@@ -68,6 +68,7 @@ function selectResult(data: unknown, error: unknown = null) {
     eq: vi.fn().mockReturnThis(),
     gt: vi.fn().mockReturnThis(),
     is: vi.fn().mockReturnThis(),
+    not: vi.fn().mockReturnThis(),
     select: vi.fn().mockReturnThis(),
     maybeSingle: vi.fn().mockResolvedValue(result),
     single: vi.fn().mockResolvedValue(result),
@@ -190,6 +191,52 @@ describe("P0.2 protected HTTP handlers", () => {
   it("rejects invalid demographic updates before opening storage", async () => {
     signedIn();
     expect((await putProfile(request("/api/profile", "PUT", { ...profileInput, graduationYear: 2041 }))).status).toBe(400);
+    expect(createServerSupabaseClient).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { program_category: "other_needs_review", program_detail: null },
+    { program_category: "one_year_masters", program_detail: "Unlisted degree" },
+  ])("saves unrelated edits without writing the existing %o declaration", async (legacy) => {
+    signedIn();
+    const saved = selectResult({ ...profileRow, ...legacy, bio: "Updated bio" });
+    const update = vi.fn().mockReturnValue(saved);
+    database({ from: vi.fn().mockReturnValue({ update }) });
+    const response = await putProfile(request("/api/profile", "PUT", { ...profileEditFields, bio: "Updated bio" }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      profile: { programCategory: legacy.program_category, programDetail: legacy.program_detail, bio: "Updated bio" },
+    });
+    expect(update).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ bio: "Updated bio" }));
+    const [writtenFields] = update.mock.calls[0]!;
+    expect(writtenFields).not.toHaveProperty("program_category");
+    expect(writtenFields).not.toHaveProperty("program_detail");
+    expect(writtenFields).not.toHaveProperty("onboarding_completed_at");
+    expect(saved.eq).toHaveBeenCalledWith("id", user.userId);
+    expect(saved.not.mock.calls).toEqual([
+      ["onboarding_completed_at", "is", null],
+      ["program_category", "is", null],
+    ]);
+  });
+
+  it("cannot complete onboarding without selecting a degree program", async () => {
+    signedIn();
+    const update = vi.fn().mockReturnValue(selectResult(null));
+    database({ from: vi.fn().mockReturnValue({ update }) });
+    const response = await putProfile(request("/api/profile", "PUT", profileEditFields));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ fieldErrors: { programCategory: expect.any(Array) } });
+    expect(update).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { programCategory: "other_needs_review" },
+    { programCategory: "one_year_masters", programDetail: "Unlisted degree" },
+    { programCategory: undefined, programDetail: "Unlisted degree" },
+  ])("rejects attempts to write a legacy program or its detail: %o", async (program) => {
+    signedIn();
+    const response = await putProfile(request("/api/profile", "PUT", { ...profileInput, ...program }));
+    expect(response.status).toBe(400);
     expect(createServerSupabaseClient).not.toHaveBeenCalled();
   });
 

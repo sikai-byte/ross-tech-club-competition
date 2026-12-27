@@ -23,6 +23,23 @@ describe("profile validation", () => {
     }
   });
 
+  it.each(["remote_mba", "weekend_mba"])("accepts the %s category", (programCategory) => {
+    expect(profileUpdateSchema.parse({ ...profileFields, programCategory })).toMatchObject({ programCategory });
+  });
+
+  it.each([
+    { programCategory: "other_needs_review" },
+    { programCategory: "one_year_masters" },
+    { programCategory: "one_year_masters", programDetail: "Unlisted degree" },
+  ])("rejects a removed fallback choice: %o", (program) => {
+    expect(profileUpdateSchema.safeParse({ ...profileFields, ...program }).success).toBe(false);
+  });
+
+  it("accepts a listed master's degree", () => {
+    const program = { programCategory: "one_year_masters", programDetail: "Master of Accounting (MAcc)" };
+    expect(profileUpdateSchema.parse({ ...profileFields, ...program })).toMatchObject(program);
+  });
+
   it("trims industry fields and accepts or clears a valid graduation year", () => {
     expect(profileUpdateSchema.parse({ ...profileFields, graduationYear: 2027, priorIndustry: " Retail ", targetIndustry: " Tech " }))
       .toMatchObject({ graduationYear: 2027, priorIndustry: "Retail", targetIndustry: "Tech" });

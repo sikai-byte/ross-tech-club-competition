@@ -16,7 +16,7 @@ import {
   ACTION_LABELS,
   buildRoster,
   filterRoster,
-  PROGRAM_LABELS,
+  PROGRAM_FILTER_OPTIONS,
   TEAM_STATUS_LABELS,
   type RosterFilters,
 } from "@/lib/organizer/roster";
@@ -44,7 +44,7 @@ export default async function RosterPage({ searchParams }: { searchParams: Promi
           Search name, email or team
           <input type="search" name="q" defaultValue={filters.q ?? ""} className={`mt-1 ${inputClass}`} />
         </label>
-        <Select name="program" label="Program" value={filters.program} options={Object.entries(PROGRAM_LABELS)} />
+        <Select name="program" label="Program" value={filters.program} options={PROGRAM_FILTER_OPTIONS} />
         <Select
           name="team"
           label="Team"

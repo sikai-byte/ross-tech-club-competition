@@ -327,7 +327,7 @@ describe("counts, filters and exports", () => {
     for (const name of ["Charlie", "Delta", "Echo"]) expect(html).not.toContain(name);
   });
 
-  it("names one-year master's degrees and shows no captain label", async () => {
+  it("names MBA tracks and one-year master's degrees and shows no captain label", async () => {
     signIn(["organizer"], "aal2");
     const team = fixture().teams[0]!;
     const profile = (id: string, program_category: string, program_detail: string | null) => ({
@@ -341,11 +341,12 @@ describe("counts, filters and exports", () => {
       tables({
         teams: [team],
         profiles: [
-          profile("a", "mba", "Full-Time MBA"),
+          profile("a", "remote_mba", "Full-Time MBA"),
           profile("b", "one_year_masters", "Master of Accounting"),
           profile("c", "one_year_masters", null),
+          profile("d", "weekend_mba", null),
         ],
-        team_memberships: ["a", "b", "c"].map((id) => ({
+        team_memberships: ["a", "b", "c", "d"].map((id) => ({
           team_id: team.id,
           user_id: id,
           member_role: id === "a" ? "captain" : "member",
@@ -362,6 +363,8 @@ describe("counts, filters and exports", () => {
       const html = renderToStaticMarkup(page);
       expect(html).toContain("Master of Accounting");
       expect(html).toContain("One-year master&#x27;s");
+      expect(html).toContain("Remote MBA");
+      expect(html).toContain("Weekend MBA");
       expect(html).not.toContain("Full-Time MBA");
       expect(html).not.toContain("Captain");
     }
