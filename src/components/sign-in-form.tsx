@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Mail, ShieldAlert, KeyRound } from "lucide-react";
+import { Check, KeyRound, Mail, ShieldAlert } from "lucide-react";
 
 interface SignInFormProps {
   registrationEnabled: boolean;
@@ -17,6 +17,8 @@ export function SignInForm({ registrationEnabled }: SignInFormProps) {
 
   async function handleRequestOtp(e: React.FormEvent) {
     e.preventDefault();
+    const cleanedEmail = email.trim();
+    setEmail(cleanedEmail);
     setErrorMessage(null);
     setStatusMessage(null);
     setSubmitting(true);
@@ -25,21 +27,21 @@ export function SignInForm({ registrationEnabled }: SignInFormProps) {
       const response = await fetch("/api/auth/request-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email: cleanedEmail }),
       });
       const data = await response.json();
 
       if (!response.ok) {
-        setErrorMessage(data.message ?? "Unable to send verification code.");
+        setErrorMessage(data.message ?? "Unable to send verification code. Please try again.");
         return;
       }
 
       setStatusMessage(
-        "A 6-digit single-use verification code has been sent. It expires in 10 minutes."
+        `A 6-digit single-use code was sent to ${cleanedEmail}. It expires in 10 minutes.`
       );
       setStep("verify");
     } catch {
-      setErrorMessage("Network error while requesting verification code.");
+      setErrorMessage("Network error while requesting verification code. Check your connection and retry.");
     } finally {
       setSubmitting(false);
     }
@@ -55,18 +57,21 @@ export function SignInForm({ registrationEnabled }: SignInFormProps) {
       const response = await fetch("/api/auth/verify-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, code }),
+        body: JSON.stringify({ email: email.trim(), code }),
       });
       const data = await response.json();
 
       if (!response.ok) {
-        setErrorMessage(data.message ?? "Invalid or expired verification code.");
+        setErrorMessage(
+          data.message ?? "Invalid or expired verification code. Request a new code or re-enter it."
+        );
         return;
       }
 
+      setStatusMessage("Verified—redirecting to your competition dashboard...");
       window.location.href = "/dashboard";
     } catch {
-      setErrorMessage("Network error while verifying code.");
+      setErrorMessage("Network error while verifying code. Your code is still here—try again.");
     } finally {
       setSubmitting(false);
     }
@@ -74,15 +79,51 @@ export function SignInForm({ registrationEnabled }: SignInFormProps) {
 
   return (
     <div className="mx-auto max-w-md rounded-xl border border-surface-border bg-white p-6 shadow-card sm:p-8">
+      {/* Visible 2-step progress — Zeigarnik & Goal-Gradient Effect */}
+      <ol
+        aria-label="Sign-in progress"
+        className="mb-5 flex items-center gap-2 text-xs font-semibold"
+      >
+        <li className="flex items-center gap-1.5 text-ross-navy">
+          <span
+            className={`flex h-5 w-5 items-center justify-center rounded-full font-mono text-[11px] ${
+              step === "verify"
+                ? "bg-ross-navy text-ross-maize"
+                : "bg-ross-maize text-ross-navy"
+            }`}
+          >
+            {step === "verify" ? <Check className="h-3 w-3" aria-hidden="true" /> : "1"}
+          </span>
+          <span>Email</span>
+        </li>
+        <li aria-hidden="true" className="h-px flex-1 bg-surface-border" />
+        <li
+          className={`flex items-center gap-1.5 ${
+            step === "verify" ? "text-ross-navy" : "text-ink-muted"
+          }`}
+        >
+          <span
+            className={`flex h-5 w-5 items-center justify-center rounded-full font-mono text-[11px] ${
+              step === "verify"
+                ? "bg-ross-maize text-ross-navy"
+                : "bg-surface-muted text-ink-muted"
+            }`}
+          >
+            2
+          </span>
+          <span>6-digit code</span>
+        </li>
+      </ol>
+
       <div className="flex items-center gap-2 text-ross-navy">
-        <KeyRound className="h-5 w-5" aria-hidden="true" />
-        <h1 className="text-xl font-bold tracking-tight">Sign in with Email Code</h1>
+        <KeyRound className="h-5 w-5 shrink-0" aria-hidden="true" />
+        <h1 className="font-display text-xl font-bold tracking-tight">Sign in with Email Code</h1>
       </div>
 
       <p className="mt-2 text-sm leading-relaxed text-ink-muted">
         Passwordless 6-digit verification code via Supabase Auth. Students must use a verified{" "}
-        <code className="font-mono text-xs">@umich.edu</code> email. External judges sign in using
-        an organizer-issued invitation.
+        <code className="font-mono text-xs text-ross-navy">@umich.edu</code> email. External judges
+        sign in using an organizer-issued invitation.
       </p>
 
       {!registrationEnabled && (
@@ -101,7 +142,7 @@ export function SignInForm({ registrationEnabled }: SignInFormProps) {
       {errorMessage && (
         <div
           role="alert"
-          className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-800"
+          className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3.5 text-xs font-medium text-red-800"
         >
           {errorMessage}
         </div>
@@ -110,7 +151,7 @@ export function SignInForm({ registrationEnabled }: SignInFormProps) {
       {statusMessage && (
         <div
           role="status"
-          className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-900"
+          className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-medium text-emerald-900"
         >
           {statusMessage}
         </div>
@@ -124,7 +165,7 @@ export function SignInForm({ registrationEnabled }: SignInFormProps) {
             </label>
             <div className="relative mt-1.5">
               <Mail
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
                 aria-hidden="true"
               />
               <input
@@ -137,15 +178,19 @@ export function SignInForm({ registrationEnabled }: SignInFormProps) {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 disabled={!registrationEnabled || submitting}
-                className="w-full rounded-md border border-surface-border bg-white py-2.5 pl-9 pr-3 text-sm text-ink placeholder:text-slate-400 disabled:cursor-not-allowed disabled:bg-surface-muted"
+                aria-describedby="email-hint"
+                className="min-h-[46px] w-full rounded-md border border-surface-border bg-white pl-10 pr-3.5 text-sm text-ink placeholder:text-slate-400 disabled:cursor-not-allowed disabled:bg-surface-muted"
               />
             </div>
+            <p id="email-hint" className="mt-1.5 text-xs text-ink-muted">
+              Single-use code expires in 10 minutes. No password required.
+            </p>
           </div>
 
           <button
             type="submit"
             disabled={!registrationEnabled || submitting}
-            className="w-full rounded-md bg-ross-navy px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-ross-navy-soft disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-[48px] w-full items-center justify-center rounded-md bg-ross-navy px-4 text-sm font-semibold text-white transition-colors hover:bg-ross-navy-soft disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting ? "Sending 6-digit code..." : "Send 6-digit verification code"}
           </button>
@@ -153,9 +198,14 @@ export function SignInForm({ registrationEnabled }: SignInFormProps) {
       ) : (
         <form onSubmit={handleVerifyOtp} className="mt-6 space-y-4">
           <div>
-            <label htmlFor="otp-code" className="block text-sm font-semibold text-ross-navy">
-              6-digit verification code
-            </label>
+            <div className="flex items-baseline justify-between gap-2">
+              <label htmlFor="otp-code" className="block text-sm font-semibold text-ross-navy">
+                6-digit verification code
+              </label>
+              <span className="font-mono text-xs tabular-nums text-ink-muted">
+                {code.length}/6 digits
+              </span>
+            </div>
             <input
               id="otp-code"
               name="code"
@@ -169,14 +219,14 @@ export function SignInForm({ registrationEnabled }: SignInFormProps) {
               value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
               disabled={!registrationEnabled || submitting}
-              className="mt-1.5 w-full rounded-md border border-surface-border bg-white px-3 py-2.5 font-mono text-center text-lg tracking-[0.4em] text-ink disabled:bg-surface-muted"
+              className="mt-1.5 min-h-[50px] w-full rounded-md border border-surface-border bg-white px-3.5 text-center font-mono text-xl tabular-nums tracking-[0.4em] text-ink disabled:bg-surface-muted"
             />
           </div>
 
           <button
             type="submit"
             disabled={!registrationEnabled || submitting || code.length !== 6}
-            className="w-full rounded-md bg-ross-navy px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-ross-navy-soft disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-[48px] w-full items-center justify-center rounded-md bg-ross-navy px-4 text-sm font-semibold text-white transition-colors hover:bg-ross-navy-soft disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting ? "Verifying..." : "Verify code & sign in"}
           </button>
@@ -188,7 +238,7 @@ export function SignInForm({ registrationEnabled }: SignInFormProps) {
               setCode("");
               setErrorMessage(null);
             }}
-            className="w-full text-center text-xs font-medium text-ink-muted underline underline-offset-4 hover:text-ross-navy"
+            className="inline-flex min-h-[44px] w-full items-center justify-center rounded-md text-xs font-medium text-ink-muted underline underline-offset-4 transition-colors hover:bg-surface-muted hover:text-ross-navy"
           >
             Use a different email address
           </button>
