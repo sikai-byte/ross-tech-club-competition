@@ -1,2 +1,91 @@
-# ross-tech-club-competition
-Ross Tech Club Product Case Competition 2027 operating platform
+# Ross Tech Club Competition Platform
+
+Operating platform for the **2027 Ross Tech Club Product Case Competition** (Winter A 2027), built by the Ross Tech Club organizing committee ("Team Zero") with Devin.
+
+> **Scope notice:** This repository is the competition's administration and participant portal—not a solution to the student case prompt. It is a club-operated application, not an official University of Michigan information system or UMich SSO integration.
+
+## Current Status: R0 — Foundation
+
+R0 establishes the repository, design shell, public landing page (approved copy only), Supabase PostgreSQL schema and deny-by-default RLS policies, passwordless 6-digit OTP auth scaffolding, synthetic dev fixtures, and CI checks. Registration, email delivery, and R1–R5 features remain disabled behind feature flags pending organizer review.
+
+## Local Setup
+
+### Prerequisites
+- Node.js 20+ (tested on Node 22/24) and npm
+- Optional for local database testing: [Supabase CLI](https://supabase.com/docs/guides/cli) + Docker
+
+### Quick Start
+```bash
+npm install
+cp .env.example .env.local
+npm run dev
+```
+Open `http://localhost:3000`. The public landing page renders without Supabase credentials configured, using approved static defaults.
+
+### Quality Checks
+```bash
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
+
+## Environment Variables
+
+Documented in `.env.example` (never commit real secrets):
+
+| Variable | Scope | Purpose |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Client & Server | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Client & Server | Supabase publishable anon key (safe for browser; protected by RLS) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server only | Privileged key for future admin/provisioning scripts; never exposed to client |
+| `RESEND_SMTP_API_KEY` | Supabase Auth SMTP | Resend API key for custom SMTP (`smtp.resend.com`, port `465`, user `resend`) |
+| `AUTH_FROM_EMAIL` | Supabase Auth SMTP | Verified sender email address in Resend (e.g., `noreply@<club-domain>`) |
+| `NEXT_PUBLIC_FEATURE_REGISTRATION` | Client & Server | Enables R1 registration & OTP sign-in (default `false` in R0) |
+| `NEXT_PUBLIC_FEATURE_TEAM_DISCOVERY` | Client & Server | Enables R1 teammate directory (default `false`) |
+| `NEXT_PUBLIC_FEATURE_RESOURCES` | Client & Server | Enables R2 case/dataset workspace (default `false`) |
+| `NEXT_PUBLIC_FEATURE_ROUND1_SUBMISSIONS` | Client & Server | Enables R3 PDF white-paper submissions (default `false`) |
+| `NEXT_PUBLIC_FEATURE_FINALS` | Client & Server | Enables R4 finalist links & live finals scoring (default `false`) |
+
+## Supabase & Resend Auth Setup (Human Setup Required Before R1)
+
+1. Create a club-owned **Supabase** project (separate staging/preview and production projects).
+2. Apply migrations in order:
+   - `supabase/migrations/202612270001_initial_schema.sql`
+   - `supabase/migrations/202612270002_rls_policies.sql`
+3. For **local/staging development only**, optionally load `supabase/seed.sql` (synthetic data only; never run in production).
+4. Configure **Supabase Auth** to match `supabase/config.toml`:
+   - Passwordless 6-digit email OTP (`otp_length = 6`, `otp_expiry = 600` seconds, `max_frequency = 60s`).
+   - Custom SMTP via **Resend** (`smtp.resend.com`, port `465`, username `resend`, password = `RESEND_SMTP_API_KEY`, verified sender domain).
+   - Enable **TOTP Authenticator-App MFA** (`auth.mfa.totp`) for all organizer accounts.
+   - Disable anonymous sign-ins and password-based auth in the UI.
+5. Provision initial organizer accounts explicitly in `role_assignments` and require TOTP enrollment before granting admin access.
+
+## Preview Deployment Instructions (Vercel)
+
+1. Connect the club-owned GitHub repository to a club-owned **Vercel** project.
+2. Configure Preview environment variables (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`) pointing to the **staging** Supabase project, keeping all `NEXT_PUBLIC_FEATURE_*` flags `false` for R0.
+3. Open a pull request to generate an isolated Vercel Preview URL. Do not deploy to production until the R1 launch checklist in PRD Section 8 is signed off.
+
+## Architecture Decisions
+
+- **Single Next.js (App Router) + TypeScript codebase:** Avoids a separate backend service while keeping server-side authorization and database access co-located and typed.
+- **Event-scoped multi-year schema:** Every competition table carries `event_id` so the 2027 event can be archived and reused next year without schema rewrites.
+- **Defense-in-depth authorization:** Every table enables and forces PostgreSQL Row-Level Security (`ENABLE` + `FORCE ROW LEVEL SECURITY`) with explicit deny defaults. Server code never trusts client-supplied roles or email domains.
+- **Passwordless 6-digit OTP + Resend SMTP:** Public sign-up is restricted server-side to verified `@umich.edu` addresses; external judges can only authenticate via an active, unexpired organizer-issued `judge_invitations` row. No official UMich SSO integration or custom passwords.
+- **Mandatory TOTP MFA for organizers:** Both server helpers (`evaluateRoleAccess`) and PostgreSQL RLS (`is_mfa_organizer`) require Supabase JWT `aal = 'aal2'` in addition to an active `organizer` role assignment.
+- **Transactional team invariants:** Database partial unique indexes and a row-locking trigger (`enforce_team_membership_invariants`) prevent a student from holding accepted membership on two teams or exceeding 4 accepted members under concurrent joins.
+- **Append-only audit log:** `audit_events` blocks `UPDATE` and `DELETE` via trigger and RLS.
+- **Strict publication controls:** Draft milestones, unapproved sponsors, and draft agreements are filtered by `publication_status = 'approved'` in both RLS and app defaults.
+
+## Test Plan
+
+### Automated in CI (R0)
+- **Auth & RBAC unit tests** (`src/__tests__/auth-policy.test.ts`): expired 6-digit codes (>10 min), single-use replay, brute-force attempts, unauthorized/lookalike domains, duplicate account casing detection, external judge invitation restrictions (active, expired, revoked, mismatched), resend cooldowns/rate limits, privilege escalation, organizer TOTP MFA (`aal1` vs `aal2`), participant-judge conflict, and degree-program onboarding requirement.
+- **Team eligibility tests** (`src/__tests__/eligibility.test.ts`): valid 4-MBA team, valid 2-MBA/2-master's team, invalid 1-MBA/3-master's team, 3-person incomplete team, duplicate membership, missing binding agreement, capacity reached, deadline cutoff, and organizer override.
+- **Public content & feature-flag tests** (`src/__tests__/event-defaults.test.ts`): R1+ flags off by default, approved milestones/sponsors only, no unapproved title sponsor.
+- **Schema & RLS static checks** (`src/__tests__/migrations-rls.test.ts`): every table has `ENABLE` + `FORCE ROW LEVEL SECURITY`, `aal2` MFA check present, capacity/uniqueness/append-only triggers present, `supabase/config.toml` OTP/SMTP/MFA settings verified.
+
+### Integration & E2E Plan (R1+ with Staging Supabase)
+- Run RLS integration tests against a live Supabase instance using independent synthetic JWTs (anonymous, student A, student B, captain, judge, organizer `aal1`, organizer `aal2`) to verify direct REST/PostgREST calls cannot bypass policies.
+- End-to-end Playwright flows for OTP sign-in, onboarding degree declaration, team creation/invites, concurrent 5th-member join rejection, and organizer CSV export.

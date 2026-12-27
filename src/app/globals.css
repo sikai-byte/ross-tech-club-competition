@@ -1,0 +1,64 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Ross Tech Club palette references (#00274C navy, #FFCB05 maize) */
+  --color-ross-navy: #00274c;
+  --color-ross-navy-deep: #001a35;
+  --color-ross-navy-soft: #103b66;
+  --color-ross-maize: #ffcb05;
+  --color-ross-maize-dark: #c99a00;
+  --color-ross-maize-tint: #fff9db;
+
+  --color-surface: #ffffff;
+  --color-surface-muted: #f6f8fb;
+  --color-border: #dce3ec;
+
+  --color-ink: #0f1c2e;
+  --color-ink-muted: #4b5d73;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    color: var(--color-ink);
+    background-color: var(--color-surface);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  body {
+    font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
+    letter-spacing: -0.025em;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  summary:focus-visible,
+  input:focus-visible {
+    outline: 2px solid var(--color-ross-maize);
+    outline-offset: 2px;
+  }
+}
