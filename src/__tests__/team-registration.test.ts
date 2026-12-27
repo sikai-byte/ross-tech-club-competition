@@ -604,6 +604,24 @@ describe("P0.3 team finder and privacy", () => {
     expect((await db.teamRow(teamId)).size).toBe(2);
   });
 
+  it("rejects a join request from a student whose participant role was revoked", async () => {
+    const captain = await db.student();
+    const applicant = await db.student();
+    const teamId = await db.rpc<string>(captain, "create_team", EVENT_ID, "Revoked");
+    await db.rpc(captain, "update_team_listing", teamId, "Revoked", true, "", "");
+    await db.rpc(applicant, "request_to_join", teamId);
+    await db.sql("update public.role_assignments set revoked_at = now() where user_id = $1", [
+      applicant.id,
+    ]);
+    const [request] = (await workspace(captain)).team!.pending;
+
+    await expect(db.rpc(captain, "respond_to_invitation", request!.id, true)).rejects.toThrow(
+      /no longer a verified participant/
+    );
+    expect((await db.teamRow(teamId)).size).toBe(1);
+    await db.rpc(captain, "respond_to_invitation", request!.id, false);
+  });
+
   it("requires a complete profile to opt in", async () => {
     const incomplete = await db.student({ program: null });
     await expect(

@@ -670,6 +670,13 @@ begin
 
   if p_accept then
     perform public.tr_require_changes_open(v_inv.event_id);
+    if v_inv.direction = 'join_request' and not exists (
+      select 1 from public.role_assignments
+       where event_id = v_inv.event_id and user_id = v_inv.initiated_by
+         and role = 'participant' and revoked_at is null
+    ) then
+      raise exception 'That student is no longer a verified participant.';
+    end if;
     perform public.tr_add_member(
       v_team, case when v_inv.direction = 'team_invite' then v_uid else v_inv.initiated_by end);
   end if;
