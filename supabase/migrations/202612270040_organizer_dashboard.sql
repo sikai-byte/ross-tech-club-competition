@@ -241,7 +241,10 @@ begin
     raise exception 'reason_required';
   end if;
 
-  select id into v_user_id from public.profiles where email = lower(trim(p_email))::citext;
+  -- profiles.email is not updated on an Auth email change, so resolve the current owner in auth.users.
+  select p.id into v_user_id
+    from auth.users u join public.profiles p on p.id = u.id
+   where lower(u.email) = lower(trim(p_email));
   if v_user_id is null then
     raise exception 'account_not_found';
   end if;

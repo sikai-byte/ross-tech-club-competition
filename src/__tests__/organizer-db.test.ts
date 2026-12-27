@@ -15,7 +15,7 @@ const SUPABASE_STUB = `
   create role authenticated nologin;
   create role service_role nologin bypassrls;
   create schema auth;
-  create table auth.users (id uuid primary key);
+  create table auth.users (id uuid primary key, email text);
   create function auth.jwt() returns jsonb language sql stable as
     $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
   create function auth.uid() returns uuid language sql stable as
@@ -41,7 +41,7 @@ let base: PGlite;
 let db: PGlite;
 
 async function addUser(n: number, program: string | null, role: string | null, accept = true) {
-  await db.query("insert into auth.users (id) values ($1)", [uid(n)]);
+  await db.query("insert into auth.users (id, email) values ($1, $2)", [uid(n), `user${n}@umich.edu`]);
   await db.query(
     "insert into profiles (id, email, full_name, program_category) values ($1, $2, $3, $4)",
     [uid(n), `user${n}@umich.edu`, `User ${n}`, program]
@@ -315,6 +315,18 @@ describe("organizer access management", () => {
       "role.revoke_organizer",
       "role.grant_organizer",
     ]);
+  });
+
+  it("grants to the current Auth email owner, not a stale profile email", async () => {
+    await db.query("update auth.users set email = 'renamed@umich.edu' where id = $1", [PARTICIPANT]);
+    await expect(grant("user2@umich.edu")).rejects.toThrow("account_not_found");
+    await db.query("update auth.users set email = 'user2@umich.edu' where id = $1", [JUDGE]);
+    await grant("user2@umich.edu");
+    const res = await db.query<{ user_id: string }>(
+      "select user_id from role_assignments where role = 'organizer' and user_id <> $1",
+      [ORGANIZER]
+    );
+    expect(res.rows).toEqual([{ user_id: JUDGE }]);
   });
 
   it("never removes the last organizer", async () => {
