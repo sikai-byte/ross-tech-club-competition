@@ -65,6 +65,9 @@ export function SiteHeader({ features, signedIn, canEditContent }: SiteHeaderPro
           <Link href="/#faq" onClick={() => setMenuOpen(false)} className={navLink}>
             FAQ
           </Link>
+          <Link href="/demo" onClick={() => setMenuOpen(false)} className={navLink}>
+            Demo
+          </Link>
           {signedIn && (
             <>
               <Link href="/profile" onClick={() => setMenuOpen(false)} className={navLink}>
