@@ -5,38 +5,28 @@ do $$
 declare
   v_event_id uuid := '20270000-0000-4000-8000-000000000001';
 begin
-  -- The public content migration initializes the approved 2027 event and content.
+  -- Tentative/draft milestones pending organizer confirmation
   insert into public.milestones (
     event_id, title, starts_at, ends_at, display_label, location, sort_order, publication_status
   ) values
     (
       v_event_id,
-      'Round 1 White Paper Deadline (Draft Packet)',
-      '2027-02-05 23:59:00-05',
+      'Sponsor Office Hours (Tentative)',
+      '2027-01-26 17:00:00-05',
       null,
-      'Fri Feb 5, 2027 · 11:59 PM ET',
-      'Online',
-      50,
+      'Tue Jan 26, 2027 (Tentative)',
+      'Virtual',
+      35,
       'draft'
     ),
     (
       v_event_id,
-      'Finalist Announcement (Draft Packet)',
-      '2027-02-08 23:59:00-05',
+      'Sponsor Office Hours #2 (Tentative)',
+      '2027-02-02 17:00:00-05',
       null,
-      'Mon Feb 8, 2027 · by 11:59 PM ET',
-      'Online',
-      60,
-      'draft'
-    ),
-    (
-      v_event_id,
-      'Final Repo + Walkthrough Deadline (Draft Packet)',
-      '2027-02-18 23:59:00-05',
-      null,
-      'Thu Feb 18, 2027 · 11:59 PM ET',
-      'Online',
-      70,
+      'Tue Feb 2, 2027 (Tentative)',
+      'Virtual',
+      38,
       'draft'
     );
 

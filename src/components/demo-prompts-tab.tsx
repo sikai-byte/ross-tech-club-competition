@@ -16,7 +16,7 @@ const STAGE_MAP: Record<ReleaseStage, { label: string; simulatedClock: string }>
   },
   r2_open: {
     label: "Round 1 & Round 2 Open",
-    simulatedClock: "Mon Feb 8, 2027 · 9:05 AM ET",
+    simulatedClock: "Tue Feb 9, 2027 · 12:05 AM ET",
   },
 };
 
@@ -103,7 +103,7 @@ export function DemoPromptsTab() {
           </div>
 
           <p className="mt-2 font-mono text-xs tabular-nums text-ink-muted">
-            Release time: Fri Jan 22, 2027 · 3:00 PM ET
+            Release: Fri Jan 22, 2027 · 3:00 PM ET · Submission due: Fri Feb 5, 2027 · 3:00 PM ET
           </p>
 
           {r1Unlocked ? (
@@ -179,7 +179,7 @@ export function DemoPromptsTab() {
           </div>
 
           <p className="mt-2 font-mono text-xs tabular-nums text-ink-muted">
-            Release time: Mon Feb 8, 2027 · 9:00 AM ET (Finalists only)
+            Release: Tue Feb 9, 2027 · 12:00 AM ET (Finalists announced Mon Feb 8 by 11:59 PM ET)
           </p>
 
           {r2Unlocked ? (
@@ -192,9 +192,9 @@ export function DemoPromptsTab() {
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-ink">
                     (Placeholder demo text.) Finalist teams ship a working prototype with Devin,
-                    incorporate a new synthetic compliance constraint, and submit a private GitHub
-                    repository link plus a 3-minute walkthrough video ahead of live Finals demos at
-                    Ross.
+                    incorporate a new synthetic compliance constraint, and complete two deliverables:
+                    a 3–5 minute walkthrough video + private GitHub repository link due Wed Feb 17 at
+                    11:59 PM ET, followed by the live walkthrough at Ross on Fri Feb 19 (8:30–11:30 AM ET).
                   </p>
                 </div>
               </div>
@@ -213,7 +213,7 @@ export function DemoPromptsTab() {
                 Unlocks automatically in
               </p>
               <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-ross-navy">
-                {stage === "before_r1" ? "17d : 09h : 01m" : "16d : 17h : 45m"}
+                {stage === "before_r1" ? "18d : 00h : 01m" : "17d : 08h : 45m"}
               </p>
               <p className="mt-2 text-xs text-ink-muted">
                 Restricted to advancing finalist teams and unlocked on schedule by server-side RLS.

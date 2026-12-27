@@ -309,7 +309,35 @@ export function DemoPreview() {
                   </p>
                 </li>
                 <li className="rounded-lg bg-surface-muted p-3">
-                  <p className="font-semibold text-ross-navy">Live Finals at Ross</p>
+                  <p className="font-semibold text-ross-navy">Round 1 Submission Due</p>
+                  <p className="mt-0.5 font-mono text-xs tabular-nums text-ink-muted">
+                    Fri Feb 5, 2027 · 3:00 PM ET
+                  </p>
+                </li>
+                <li className="rounded-lg bg-surface-muted p-3">
+                  <p className="font-semibold text-ross-navy">Finalists Announced</p>
+                  <p className="mt-0.5 font-mono text-xs tabular-nums text-ink-muted">
+                    Mon Feb 8, 2027 · by 11:59 PM ET
+                  </p>
+                </li>
+                <li className="rounded-lg bg-surface-muted p-3">
+                  <p className="font-semibold text-ross-navy">Round 2 Prompt Releases</p>
+                  <p className="mt-0.5 font-mono text-xs tabular-nums text-ink-muted">
+                    Tue Feb 9, 2027 · 12:00 AM ET
+                  </p>
+                </li>
+                <li className="rounded-lg bg-surface-muted p-3">
+                  <p className="font-semibold text-ross-navy">
+                    Walkthrough Video &amp; Repo Due (Part 1)
+                  </p>
+                  <p className="mt-0.5 font-mono text-xs tabular-nums text-ink-muted">
+                    Wed Feb 17, 2027 · 11:59 PM ET
+                  </p>
+                </li>
+                <li className="rounded-lg bg-surface-muted p-3">
+                  <p className="font-semibold text-ross-navy">
+                    Live Finals Walkthrough at Ross (Part 2)
+                  </p>
                   <p className="mt-0.5 font-mono text-xs tabular-nums text-ink-muted">
                     Fri Feb 19, 2027 · 8:30–11:30 AM ET
                   </p>
