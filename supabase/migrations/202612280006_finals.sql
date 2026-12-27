@@ -28,16 +28,16 @@ create table public.finals_submissions (
   late boolean not null,
   repo_url text not null check (
     char_length(repo_url) <= 2000
-    and repo_url ~* '^https://(www\.)?github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(/[^[:space:]\\]*)?$'
+    and repo_url ~* '^https://(www\.)?github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+([/?#][^[:space:]\\]*)?$'
   ),
   walkthrough_url text not null check (
     char_length(walkthrough_url) <= 2000
-    and walkthrough_url ~* '^https://[^[:space:]\\/@]+(:[0-9]+)?(/[^[:space:]\\]*)?$'
+    and walkthrough_url ~* '^https://[^[:space:]\\/@?#]+(:[0-9]+)?([/?#][^[:space:]\\]*)?$'
   ),
   live_demo_url text check (
     live_demo_url is null or (
       char_length(live_demo_url) <= 2000
-      and live_demo_url ~* '^https://[^[:space:]\\/@]+(:[0-9]+)?(/[^[:space:]\\]*)?$'
+      and live_demo_url ~* '^https://[^[:space:]\\/@?#]+(:[0-9]+)?([/?#][^[:space:]\\]*)?$'
     )
   ),
   demo_instructions text not null default '' check (char_length(demo_instructions) <= 4000),
