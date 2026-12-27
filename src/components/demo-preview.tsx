@@ -10,8 +10,10 @@ import {
   UserCheck,
   Users,
 } from "lucide-react";
+import { DemoJudgingTab } from "@/components/demo-judging-tab";
+import { DemoPromptsTab } from "@/components/demo-prompts-tab";
 
-type DemoTab = "student" | "teams" | "organizer";
+type DemoTab = "student" | "teams" | "prompts" | "judging" | "organizer";
 type CompositionScenario = "four_mba" | "two_mba_two_masters" | "one_mba_three_masters";
 
 interface DemoMember {
@@ -149,13 +151,13 @@ export function DemoPreview() {
     <main id="main-content" className="bg-surface-muted">
       {/* Unmistakable synthetic preview banner */}
       <div className="border-b border-amber-300 bg-ross-maize-tint">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs text-ross-navy sm:px-6 lg:px-8">
+        <div className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs text-ross-navy sm:px-6 lg:px-10 xl:px-12">
           <div className="flex items-center gap-2 font-medium">
             <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
               <strong>Interactive Review Demo (Synthetic Data Only):</strong> Explore the student,
-              teams, and organizer workflows before Supabase and live registration are connected. No
-              data is saved.
+              teams, prompts, judging, and organizer workflows before Supabase and live registration
+              are connected. No data is saved.
             </span>
           </div>
           <span className="rounded-full bg-ross-navy px-2.5 py-0.5 font-mono text-[11px] font-semibold text-ross-maize">
@@ -164,7 +166,7 @@ export function DemoPreview() {
         </div>
       </div>
 
-      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+      <div className="w-full px-4 py-8 sm:px-6 lg:px-10 xl:px-12">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-ross-maize-dark">
@@ -175,17 +177,19 @@ export function DemoPreview() {
             </h1>
           </div>
 
-          {/* Role switcher — Hick's Law (3 clear choices) & Fitts's Law (>=44px) */}
+          {/* Role & workflow switcher — Fitts's Law (>=44px) */}
           <div
             role="tablist"
             aria-label="Demo role views"
-            className="inline-flex rounded-lg border border-surface-border bg-white p-1 shadow-card"
+            className="flex flex-wrap rounded-lg border border-surface-border bg-white p-1 shadow-card"
           >
             {(
               [
-                { id: "student", label: "Student View" },
+                { id: "student", label: "Student" },
                 { id: "teams", label: "Teams & Finder" },
-                { id: "organizer", label: "Organizer View" },
+                { id: "prompts", label: "Prompts" },
+                { id: "judging", label: "Judge Scoring" },
+                { id: "organizer", label: "Organizer" },
               ] as const
             ).map((tab) => {
               const selected = activeTab === tab.id;
@@ -291,13 +295,49 @@ export function DemoPreview() {
                   </p>
                 </li>
                 <li className="rounded-lg bg-surface-muted p-3">
-                  <p className="font-semibold text-ross-navy">In-Person Kickoff (Ross R1210)</p>
+                  <p className="font-semibold text-ross-navy">Registration Closes</p>
+                  <p className="mt-0.5 font-mono text-xs tabular-nums text-ink-muted">
+                    Thu Jan 21, 2027 · 11:59 PM ET
+                  </p>
+                </li>
+                <li className="rounded-lg bg-surface-muted p-3">
+                  <p className="font-semibold text-ross-navy">
+                    In-Person Kickoff &amp; Round 1 Prompt Release
+                  </p>
                   <p className="mt-0.5 font-mono text-xs tabular-nums text-ink-muted">
                     Fri Jan 22, 2027 · 3:00–4:00 PM ET
                   </p>
                 </li>
                 <li className="rounded-lg bg-surface-muted p-3">
-                  <p className="font-semibold text-ross-navy">Live Finals at Ross</p>
+                  <p className="font-semibold text-ross-navy">Round 1 Submission Due</p>
+                  <p className="mt-0.5 font-mono text-xs tabular-nums text-ink-muted">
+                    Fri Feb 5, 2027 · 3:00 PM ET
+                  </p>
+                </li>
+                <li className="rounded-lg bg-surface-muted p-3">
+                  <p className="font-semibold text-ross-navy">Finalists Announced</p>
+                  <p className="mt-0.5 font-mono text-xs tabular-nums text-ink-muted">
+                    Mon Feb 8, 2027 · by 11:59 PM ET
+                  </p>
+                </li>
+                <li className="rounded-lg bg-surface-muted p-3">
+                  <p className="font-semibold text-ross-navy">Round 2 Prompt Releases</p>
+                  <p className="mt-0.5 font-mono text-xs tabular-nums text-ink-muted">
+                    Tue Feb 9, 2027 · 12:00 AM ET
+                  </p>
+                </li>
+                <li className="rounded-lg bg-surface-muted p-3">
+                  <p className="font-semibold text-ross-navy">
+                    Walkthrough Video &amp; Repo Due (Part 1)
+                  </p>
+                  <p className="mt-0.5 font-mono text-xs tabular-nums text-ink-muted">
+                    Wed Feb 17, 2027 · 11:59 PM ET
+                  </p>
+                </li>
+                <li className="rounded-lg bg-surface-muted p-3">
+                  <p className="font-semibold text-ross-navy">
+                    Live Finals Walkthrough at Ross (Part 2)
+                  </p>
                   <p className="mt-0.5 font-mono text-xs tabular-nums text-ink-muted">
                     Fri Feb 19, 2027 · 8:30–11:30 AM ET
                   </p>
@@ -439,7 +479,17 @@ export function DemoPreview() {
           </section>
         )}
 
-        {/* TAB 3: ORGANIZER VIEW */}
+        {/* TAB 3: SCHEDULED PROMPTS */}
+        <div hidden={activeTab !== "prompts"}>
+          <DemoPromptsTab />
+        </div>
+
+        {/* TAB 4: JUDGE SCORING & COLLABORATION */}
+        <div hidden={activeTab !== "judging"}>
+          <DemoJudgingTab />
+        </div>
+
+        {/* TAB 5: ORGANIZER VIEW */}
         {activeTab === "organizer" && (
           <section aria-label="Organizer view preview" className="mt-8 space-y-6">
             <div className="grid gap-4 sm:grid-cols-3">
