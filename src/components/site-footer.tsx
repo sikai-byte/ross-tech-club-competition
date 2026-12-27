@@ -1,8 +1,11 @@
+import { isWebUrl } from "@/lib/content/links";
+
 interface SiteFooterProps {
   contactEmails: string[];
+  maizepagesUrl?: string | null;
 }
 
-export function SiteFooter({ contactEmails }: SiteFooterProps) {
+export function SiteFooter({ contactEmails, maizepagesUrl }: SiteFooterProps) {
   return (
     <footer className="border-t border-surface-border bg-ross-navy-deep text-slate-200">
       <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
@@ -44,6 +47,14 @@ export function SiteFooter({ contactEmails }: SiteFooterProps) {
               information system. MaizePages remains the official event RSVP channel for the info
               session, kickoff, and finals.
             </p>
+            {maizepagesUrl && isWebUrl(maizepagesUrl) && (
+              <a
+                href={maizepagesUrl}
+                className="mt-3 inline-block text-sm underline underline-offset-4 hover:text-ross-maize"
+              >
+                View official listing on MaizePages
+              </a>
+            )}
           </div>
         </div>
 

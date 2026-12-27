@@ -15,7 +15,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <SiteHeader features={features} />
+      <SiteHeader features={features} signedIn canEditContent={ctx.mfaLevel === "aal2" && ctx.roles.includes("organizer")} />
       <main id="main-content" className="mx-auto w-full max-w-4xl flex-1 px-4 py-12 sm:px-6">
         <h1 className="text-2xl font-bold text-ross-navy">Participant Dashboard</h1>
         <p className="mt-2 text-sm text-ink-muted">

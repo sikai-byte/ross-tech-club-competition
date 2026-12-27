@@ -7,6 +7,7 @@ export type MembershipRole = "captain" | "member";
 export type MembershipStatus = "accepted" | "removed" | "left";
 export type InvitationStatus = "pending" | "accepted" | "declined" | "expired" | "revoked";
 export type SponsorTier = "technology_partner" | "title" | "gold" | "silver" | "supporting";
+export type AnnouncementAudience = "public" | "participants" | "registered_teams" | "finalists" | "judges";
 export type MfaLevel = "aal1" | "aal2";
 
 export interface CompetitionEvent {
@@ -51,6 +52,25 @@ export interface EventSponsor {
   logoAssetPath: string | null;
   sortOrder: number;
   publicationStatus: PublicationStatus;
+}
+
+export interface EventFaqItem {
+  id: string;
+  eventId: string;
+  question: string;
+  answer: string;
+  sortOrder: number;
+  publicationStatus: PublicationStatus;
+}
+
+export interface EventAnnouncement {
+  id: string;
+  eventId: string;
+  title: string;
+  body: string;
+  audience: AnnouncementAudience;
+  publicationStatus: PublicationStatus;
+  publishedAt: string | null;
 }
 
 export interface UserProfile {

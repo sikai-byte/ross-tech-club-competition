@@ -1,15 +1,12 @@
 import Link from "next/link";
 import { Calendar, CheckCircle2, Code2, ShieldCheck, Trophy, Users } from "lucide-react";
-import type { CompetitionEvent, EventMilestone, EventSponsor } from "@/lib/domain/types";
-import type { FaqItem } from "@/lib/config/event-defaults";
-import type { FeatureFlags } from "@/lib/config/feature-flags";
+import type { EventContent } from "@/lib/content/public-content";
+import { isLogoSource, isWebUrl } from "@/lib/content/links";
+import { sponsorTierLabels } from "@/lib/content/labels";
 
-interface LandingSectionsProps {
-  event: CompetitionEvent;
-  milestones: EventMilestone[];
-  sponsors: EventSponsor[];
-  faqs: FaqItem[];
-  features: FeatureFlags;
+interface LandingSectionsProps extends EventContent {
+  registrationEnabled: boolean;
+  signedIn: boolean;
 }
 
 export function LandingSections({
@@ -17,7 +14,9 @@ export function LandingSections({
   milestones,
   sponsors,
   faqs,
-  features,
+  announcements,
+  registrationEnabled,
+  signedIn,
 }: LandingSectionsProps) {
   return (
     <main id="main-content">
@@ -44,12 +43,12 @@ export function LandingSections({
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-3.5">
-              {features.registrationEnabled ? (
+              {signedIn || registrationEnabled ? (
                 <Link
-                  href="/auth/sign-in"
+                  href={signedIn ? "/dashboard" : "/auth/sign-in"}
                   className="inline-flex items-center justify-center rounded-md bg-ross-maize px-5 py-3 text-sm font-bold text-ross-navy transition-colors hover:bg-amber-300"
                 >
-                  Register for the competition
+                  {signedIn ? "Go to my dashboard" : "Register for the competition"}
                 </Link>
               ) : (
                 <span className="inline-flex items-center gap-2 rounded-md bg-ross-maize px-5 py-3 text-sm font-bold text-ross-navy">
@@ -57,14 +56,14 @@ export function LandingSections({
                 </span>
               )}
 
-              {event.maizepagesUrl ? (
+              {event.maizepagesUrl && isWebUrl(event.maizepagesUrl) ? (
                 <a
                   href={event.maizepagesUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center justify-center rounded-md border border-white/30 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-white/10"
                 >
-                  Info Session on MaizePages
+                  Info session on MaizePages
                 </a>
               ) : (
                 <a
@@ -73,6 +72,14 @@ export function LandingSections({
                 >
                   View confirmed dates
                 </a>
+              )}
+              {signedIn && (
+                <Link
+                  href="/dashboard"
+                  className="inline-flex items-center justify-center rounded-md border border-white/30 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-white/10"
+                >
+                  Find teammates
+                </Link>
               )}
             </div>
 
@@ -114,15 +121,29 @@ export function LandingSections({
             <div>
               <p className="text-sm font-bold text-ross-navy">{event.prizeCopy}</p>
               <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-                Final prize breakdown will be published once confirmed by the organizing committee.
+                Competition prizes
               </p>
             </div>
           </div>
         </div>
       </section>
 
+      {announcements.length > 0 && (
+        <section aria-labelledby="public-updates" className="mx-auto max-w-6xl px-4 pt-14 sm:px-6 lg:px-8">
+          <h2 id="public-updates" className="text-2xl font-bold tracking-tight text-ross-navy">Public updates</h2>
+          <div className="mt-5 grid gap-4 md:grid-cols-2">
+            {announcements.map((announcement) => (
+              <article key={announcement.id} className="min-w-0 rounded-lg border border-surface-border border-l-4 border-l-ross-maize p-5 shadow-card">
+                <h3 className="break-words font-bold text-ross-navy">{announcement.title}</h3>
+                <p className="mt-2 whitespace-pre-line break-words text-sm leading-relaxed text-ink-muted">{announcement.body}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* How it works */}
-      <section id="overview" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
+      <section id="overview" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 sm:px-6 lg:px-8">
         <div className="max-w-2xl">
           <p className="text-xs font-bold uppercase tracking-wider text-ross-maize-dark">
             How It Works
@@ -167,22 +188,22 @@ export function LandingSections({
             <h3 className="mt-4 text-base font-bold text-ross-navy">Round 2: Live Software Demo</h3>
             <p className="mt-2 text-sm leading-relaxed text-ink-muted">
               Selected finalists build a working AI-powered prototype and present a live demo to
-              judges at Ross on February 19, 2027.
+              judges at Ross.
             </p>
           </article>
         </div>
       </section>
 
       {/* Confirmed Technology Support / Sponsors */}
-      <section className="border-y border-surface-border bg-surface-muted">
+      {sponsors.length > 0 && <section className="border-y border-surface-border bg-surface-muted">
         <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-ross-maize-dark">
-                Confirmed Technology Support
+                Confirmed Sponsors &amp; Partners
               </p>
               <h2 className="mt-2 text-2xl font-bold tracking-tight text-ross-navy">
-                Built with Devin, powered by Cognition
+                Supporting the next generation of product builders
               </h2>
             </div>
             <p className="text-xs text-ink-muted">
@@ -196,23 +217,27 @@ export function LandingSections({
                 key={sponsor.id}
                 className="rounded-xl border border-surface-border bg-white p-6 shadow-card"
               >
-                <div className="flex items-center justify-between gap-4">
+                {sponsor.logoAssetPath && isLogoSource(sponsor.logoAssetPath) && (
+                  // eslint-disable-next-line @next/next/no-img-element -- Organizers can supply logos from any HTTP(S) host.
+                  <img src={sponsor.logoAssetPath} alt="" loading="lazy" referrerPolicy="no-referrer" className="mb-4 h-12 max-w-full object-contain" />
+                )}
+                <div className="flex flex-wrap items-center justify-between gap-4">
                   <h3 className="text-lg font-bold text-ross-navy">{sponsor.name}</h3>
                   <span className="rounded-full bg-ross-maize-tint px-3 py-1 text-xs font-semibold text-ross-navy">
-                    Technology Partner
+                    {sponsorTierLabels[sponsor.tier]}
                   </span>
                 </div>
                 <p className="mt-3 text-sm leading-relaxed text-ink-muted">
                   {sponsor.recognitionCopy}
                 </p>
-                {sponsor.websiteUrl && (
+                {sponsor.websiteUrl && isWebUrl(sponsor.websiteUrl) && (
                   <a
                     href={sponsor.websiteUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="mt-4 inline-block text-sm font-semibold text-ross-navy underline decoration-ross-maize decoration-2 underline-offset-4 hover:text-ross-navy-soft"
                   >
-                    Learn about Cognition &amp; Devin
+                    Visit {sponsor.name} website
                   </a>
                 )}
               </div>
@@ -231,16 +256,16 @@ export function LandingSections({
             </div>
           </div>
         </div>
-      </section>
+      </section>}
 
       {/* Confirmed Timeline */}
-      <section id="timeline" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
+      <section id="timeline" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 sm:px-6 lg:px-8">
         <div className="max-w-2xl">
           <p className="text-xs font-bold uppercase tracking-wider text-ross-maize-dark">
             Confirmed Milestones
           </p>
           <h2 className="mt-2 text-2xl font-bold tracking-tight text-ross-navy sm:text-3xl">
-            Winter A 2027 Schedule
+            {event.termLabel} Schedule
           </h2>
           <p className="mt-2 text-sm text-ink-muted">
             All times in Eastern Time (Ann Arbor · America/Detroit). Additional submission deadlines
@@ -248,7 +273,9 @@ export function LandingSections({
           </p>
         </div>
 
-        <ol className="mt-8 divide-y divide-surface-border rounded-xl border border-surface-border bg-white shadow-card">
+        {milestones.length === 0 ? (
+          <p className="mt-6 text-sm text-ink-muted">No published milestones yet.</p>
+        ) : <ol className="mt-8 divide-y divide-surface-border rounded-xl border border-surface-border bg-white shadow-card">
           {milestones.map((milestone) => (
             <li
               key={milestone.id}
@@ -264,6 +291,11 @@ export function LandingSections({
                   {milestone.location && (
                     <p className="mt-0.5 text-sm text-ink-muted">{milestone.location}</p>
                   )}
+                  {milestone.externalUrl && isWebUrl(milestone.externalUrl) && (
+                    <a href={milestone.externalUrl} className="mt-2 inline-block text-sm font-semibold text-ross-navy underline underline-offset-4">
+                      Event details: {milestone.title}
+                    </a>
+                  )}
                 </div>
               </div>
               <div className="flex items-center gap-2 pl-8 sm:pl-0">
@@ -273,7 +305,7 @@ export function LandingSections({
               </div>
             </li>
           ))}
-        </ol>
+        </ol>}
 
         <div className="mt-4 flex items-start gap-2 text-xs text-ink-muted">
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-ross-navy" aria-hidden="true" />
@@ -285,7 +317,7 @@ export function LandingSections({
       </section>
 
       {/* FAQ */}
-      <section id="faq" className="border-t border-surface-border bg-surface-muted">
+      <section id="faq" className="scroll-mt-20 border-t border-surface-border bg-surface-muted">
         <div className="mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:px-8">
           <p className="text-xs font-bold uppercase tracking-wider text-ross-maize-dark">FAQ</p>
           <h2 className="mt-2 text-2xl font-bold tracking-tight text-ross-navy sm:text-3xl">
@@ -293,13 +325,14 @@ export function LandingSections({
           </h2>
 
           <div className="mt-8 space-y-3">
+            {faqs.length === 0 && <p className="text-sm text-ink-muted">No published questions yet.</p>}
             {faqs.map((item) => (
               <details
                 key={item.id}
                 className="group rounded-lg border border-surface-border bg-white p-5 shadow-card"
               >
                 <summary className="cursor-pointer list-none text-sm font-bold text-ross-navy sm:text-base">
-                  <div className="flex items-center justify-between gap-4">
+                  <span className="flex items-center justify-between gap-4">
                     <span>{item.question}</span>
                     <span
                       aria-hidden="true"
@@ -307,9 +340,9 @@ export function LandingSections({
                     >
                       +
                     </span>
-                  </div>
+                  </span>
                 </summary>
-                <p className="mt-3 text-sm leading-relaxed text-ink-muted">{item.answer}</p>
+                <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-ink-muted">{item.answer}</p>
               </details>
             ))}
           </div>
