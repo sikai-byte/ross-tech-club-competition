@@ -104,10 +104,16 @@ it("validates actual PDF content, type, size and page count; ignores spoofed rol
   expect(mocks.upload).not.toHaveBeenCalled();
   mocks.upload.mockResolvedValue({});
   mocks.rpc.mockResolvedValueOnce({ data: { canSubmit: true } })
+    .mockResolvedValueOnce({ data: { canSubmit: true } })
     .mockResolvedValueOnce({ error: { code: "P0001", message: "The submission deadline has passed." } });
+  const unchecked = await post("participant", form);
+  expect(unchecked.status).toBe(400);
+  expect(await unchecked.json()).toEqual({ error: "Confirm you checked this PDF for identifying information." });
+  expect(mocks.upload).not.toHaveBeenCalled();
+  form.set("anonymity_confirmed", "yes");
   expect((await post("participant", form)).status).toBe(409);
   expect(mocks.rpc).toHaveBeenCalledWith("round1_mutate", expect.objectContaining({
-    p_user: actor, p_action: "submit_paper", p_input: { id: expect.any(String), pages: 1 },
+    p_user: actor, p_action: "submit_paper", p_input: { id: expect.any(String), pages: 1, anonymity_confirmed: true },
   }));
   const key = mocks.upload.mock.calls[0]![0];
   expect(key).toMatch(/^[a-f0-9-]{36}$/);

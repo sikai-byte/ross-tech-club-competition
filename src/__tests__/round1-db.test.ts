@@ -30,7 +30,7 @@ async function registeredTeam(name: string) {
 }
 async function paper(captain: Student) {
   const id = randomUUID();
-  await mutate("submit_paper", { id, pages: 2 }, captain);
+  await mutate("submit_paper", { id, pages: 2, anonymity_confirmed: true }, captain);
   return id;
 }
 async function closeSubmissions() {
@@ -74,6 +74,8 @@ it("tracks concurrent replacements, receipts, missing teams, cutoff and reasoned
   const status = await read<ParticipantRound1>("participant", team.others[0]!);
   expect(status).toMatchObject({ canSubmit: false, current: { version: 2, late: false, created_at: expect.any(String) } });
   expect(versions).toContain(status.current!.id);
+  await expect(mutate("submit_paper", { id: randomUUID(), pages: 2 }, team.captain))
+    .rejects.toThrow(/confirm you checked this PDF/i);
   await expect(download("participant", versions.find((id) => id !== status.current!.id)!, team.captain)).resolves.toBeNull();
   await expect(download("participant", status.current!.id, other.captain)).resolves.toBeNull();
   expect(status.history).toEqual([{

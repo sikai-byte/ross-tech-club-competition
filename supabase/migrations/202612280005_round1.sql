@@ -246,6 +246,8 @@ begin
           and m.team_id = v_team and m.user_id = p_user and m.status = 'accepted' and m.member_role = 'captain')
           then raise exception 'Only the registered team captain may submit.'; end if;
         if v_now >= v_settings.submission_due_at then raise exception 'The submission deadline has passed.'; end if;
+        if (p_input->'anonymity_confirmed') is distinct from 'true'::jsonb
+          then raise exception 'Confirm you checked this PDF for identifying information.'; end if;
       else
         perform public.kickoff_require_organizer(p_event, p_user, p_aal);
         v_team := (p_input->>'team')::uuid;

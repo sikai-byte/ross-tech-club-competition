@@ -63,6 +63,9 @@ export async function POST(request: Request, { params }: Context) {
   if (!form || typeof action !== "string" || !actions[role.data].includes(action)) return failure(400, "Invalid action.");
 
   if (action === "submit_paper" || action === "override_paper") {
+    if (action === "submit_paper" && form.get("anonymity_confirmed") !== "yes") {
+      return failure(400, "Confirm you checked this PDF for identifying information.");
+    }
     const input = z.object({ team: id, reason }).safeParse({ team: form.get("team"), reason: form.get("reason") });
     if (action === "override_paper" && !input.success) return failure(400, "Choose a team and enter an override reason.");
     const paper = await inspectPaper(form.get("file"));
@@ -73,6 +76,7 @@ export async function POST(request: Request, { params }: Context) {
     if (uploadError) return failure(503, "File storage is unavailable. Try again.");
     const { error } = await db.rpc("round1_mutate", {
       ...scope, p_action: action, p_input: { id: receipt, pages: paper.pages,
+        ...(action === "submit_paper" ? { anonymity_confirmed: true } : {}),
         ...(action === "override_paper" && input.success ? input.data : {}) },
     });
     if (error) {

@@ -49,7 +49,7 @@ export default async function SubmissionsPage() {
           <p className="mb-4 text-sm font-semibold text-ross-navy">One PDF · 5 pages maximum · up to 3 MiB</p>
           {team.canSubmit ? <Round1Form role="participant" action="submit_paper">
             <PaperInput />
-            <label className="flex items-start gap-2 text-sm"><input type="checkbox" required className="mt-1" />
+            <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="anonymity_confirmed" value="yes" required className="mt-1" />
               I checked the PDF and its metadata for identifying information.</label>
             <button className={roundButton}>{team.current ? "Upload replacement" : "Submit PDF"}</button>
           </Round1Form> : <p className="text-sm text-ink-muted">Only the team captain can upload before the deadline. Contact the organizers if you need help.</p>}

@@ -12,6 +12,11 @@ export function Round1Form({ role, action, children, className }: {
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
 
+  function clearAnonymityConfirmation(form: HTMLFormElement) {
+    const field = form.elements.namedItem("anonymity_confirmed");
+    if (field instanceof HTMLInputElement) field.checked = false;
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -27,6 +32,7 @@ export function Round1Form({ role, action, children, className }: {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Could not save this change.");
       for (const field of form.querySelectorAll<HTMLInputElement>('input[type="file"]')) field.value = "";
+      if (action === "submit_paper") clearAnonymityConfirmation(form);
       setMessage("Saved.");
       router.refresh();
     } catch (error) {
@@ -37,7 +43,11 @@ export function Round1Form({ role, action, children, className }: {
     }
   }
 
-  return <form method="post" onSubmit={submit} className={className}>
+  return <form method="post" onSubmit={submit} className={className} onChange={event => {
+    if (action === "submit_paper" && event.target instanceof HTMLInputElement && event.target.type === "file") {
+      clearAnonymityConfirmation(event.currentTarget);
+    }
+  }}>
     <fieldset disabled={pending} className="min-w-0 space-y-3">{children}</fieldset>
     <p role={failed ? "alert" : "status"} className={`mt-1 text-sm ${failed ? "font-semibold text-red-800" : "text-ink-muted"}`}>
       {pending ? "Saving…" : message}
