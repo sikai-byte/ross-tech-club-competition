@@ -129,8 +129,10 @@ it("records a purge, archives registration, rolls over clean settings, and keeps
   expect((await state()).settings).toMatchObject({
     pii_purged_at: expect.any(String), event_archived_at: expect.any(String),
   });
-  await expect(db.sql("select status, registration_enabled from public.events where id = $1", [EVENT_ID]))
-    .resolves.toEqual([{ status: "archived", registration_enabled: false }]);
+  await expect(db.as(null, "select status, registration_enabled from public.events where id = $1", [EVENT_ID]))
+    .resolves.toEqual([{ status: "published", registration_enabled: false }]);
+  await expect(db.sql("select event_archived_by from public.closeout_settings where event_id = $1", [EVENT_ID]))
+    .resolves.toEqual([{ event_archived_by: organizer.id }]);
 
   const nextId = await command<string>("create_next_year_event", "next-year", "Next-year event");
   await expect(command("create_next_year_event", "next-year", "Duplicate")).rejects.toThrow(/unique constraint/);

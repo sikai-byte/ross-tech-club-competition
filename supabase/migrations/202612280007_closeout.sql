@@ -251,7 +251,7 @@ declare
 begin
   perform public.closeout_is_mfa_organizer(p_event, p_user, p_aal);
   v_note := public.tr_require_reason(p_note);
-  update public.events set status = 'archived', registration_enabled = false where id = p_event;
+  update public.events set registration_enabled = false where id = p_event;
   insert into public.closeout_settings (event_id, event_archived_at, event_archived_by, updated_by)
   values (p_event, now(), p_user, p_user)
   on conflict (event_id) do update set event_archived_at = coalesce(closeout_settings.event_archived_at, now()),
