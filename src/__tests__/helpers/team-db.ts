@@ -44,7 +44,7 @@ function freePort(): Promise<number> {
 }
 
 /** A real PostgreSQL 15 server with the repository migrations applied. */
-export async function startTeamDatabase() {
+export async function startTeamDatabase(options?: { storage?: boolean }) {
   const dir = mkdtempSync(path.join(tmpdir(), "team-db-"));
   const port = await freePort();
   const server = new EmbeddedPostgres({
@@ -70,6 +70,17 @@ export async function startTeamDatabase() {
   // Sockets can still be closing when stop() shuts the server down.
   pool.on("error", () => {});
   await pool.query(SUPABASE_SHIM);
+  if (options?.storage) await pool.query(`
+    create schema storage;
+    create table storage.buckets (id text primary key, name text, public boolean,
+      file_size_limit integer, allowed_mime_types text[]);
+    create table storage.objects (bucket_id text references storage.buckets(id), name text);
+    alter table storage.objects enable row level security;
+    grant usage on schema storage to anon, authenticated, service_role;
+    grant select, insert on storage.objects to anon, authenticated, service_role;
+    create policy test_permissive on storage.objects for all to anon, authenticated
+      using (true) with check (true);
+  `);
   const migrations = path.resolve(__dirname, "../../../supabase/migrations");
   for (const file of readdirSync(migrations).sort()) {
     await pool.query(readFileSync(path.join(migrations, file), "utf8"));

@@ -11,6 +11,8 @@ import { formatEasternTime, loadDashboardData } from "@/lib/data/dashboard";
 import { loadOwnProfile } from "@/lib/data/profile";
 import { formatTeamNumber } from "@/lib/domain/eligibility";
 import { computeDashboardNextAction, getProgramCategoryLabel } from "@/lib/domain/profile";
+import { round1Access, round1Enabled } from "@/lib/round1/server";
+import type { ParticipantRound1 } from "@/lib/round1/model";
 
 export const dynamic = "force-dynamic";
 
@@ -21,12 +23,21 @@ const link = "font-semibold text-ross-navy underline underline-offset-4";
 export default async function DashboardPage() {
   const ctx = await getAuthenticatedContext();
   if (!ctx) redirect("/auth/sign-in");
+  if (round1Enabled() && ctx.roles.includes("judge") && !ctx.roles.includes("organizer")) redirect("/judge/round1");
 
   const [profile, data, agreements, event] = await Promise.all([
     loadOwnProfile(ctx), loadDashboardData(ctx), loadAgreements(ctx),
     getPublicEventContent().then((content) => content?.event ?? null).catch(() => APPROVED_EVENT_DEFAULTS),
   ]);
   const participant = ctx.roles.includes("participant");
+  let outcome: ParticipantRound1["outcome"] = null;
+  if (round1Enabled() && participant) {
+    const access = await round1Access("participant");
+    if (access.ok) {
+      const { data } = await access.db.rpc("round1_read", { ...access.scope, p_view: "participant" });
+      outcome = (data as ParticipantRound1 | null)?.outcome ?? null;
+    }
+  }
   const agreementStatus = getBindingAgreementStatus(agreements);
   const { team, registrationOpen, teamDiscoveryEnabled, milestones, announcements } = data;
   const { nextAction, teamStatusLabel, eligibilityLabel } = computeDashboardNextAction({
@@ -43,6 +54,9 @@ export default async function DashboardPage() {
           <Link href="/organizer" className={`text-sm ${link}`}>Open the organizer dashboard</Link>
         </p>
       )}
+      {round1Enabled() && ctx.roles.includes("judge") && <p className="mb-5">
+        <Link href="/judge/round1" className={link}>Open assigned blind reviews</Link>
+      </p>}
       <section className="mb-5 rounded-xl border-l-4 border-ross-maize bg-ross-navy p-5 text-white sm:p-6">
         <h2 className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-ross-maize">Next action</h2>
         <p className="text-lg font-semibold">{nextAction}</p>
@@ -69,6 +83,11 @@ export default async function DashboardPage() {
           </p>
           {getFeatureFlags().participantResourcesEnabled && participant && (
             <Link href="/resources" className={`mt-3 inline-block text-sm ${link}`}>Open kickoff resources and team workspace</Link>
+          )}
+          {round1Enabled() && participant && (
+            <p className="mt-3 text-sm"><Link href="/submissions" className={link}>Round 1 submissions</Link>
+              {outcome && <span className="mt-2 block">{outcome === "finalist"
+                ? "Your team advanced to the finals." : "Your team was not selected for the finals."}</span>}</p>
           )}
         </section>
 

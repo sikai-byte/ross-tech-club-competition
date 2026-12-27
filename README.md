@@ -116,6 +116,32 @@ exposed while the flag is off.
 - Files are kept alongside their version records in private PostgreSQL storage and served as
   uncached attachments only after a live release and audience check.
 
+## Round 1 Submissions and Blind Judging (R3)
+
+Apply the Round 1 migration, then set `NEXT_PUBLIC_FEATURE_ROUND1_SUBMISSIONS=true` in staging
+alongside registration/sign-in and the existing server-only service role key. With the flag
+off, Round 1 navigation, pages and HTTP actions are unavailable. Disabling the flag preserves
+records; any already-issued download URL expires after at most 60 seconds.
+
+- With organizer MFA, open `/organizer/round1` to set the submission deadline and save the
+  draft scoring weights. Participants open `/submissions` from their dashboard. Only a confirmed
+  team's captain can upload or replace its anonymized PDF (1–5 pages, up to 3 MiB).
+- After the cutoff, organizers can accept a late version with an audit reason, download earlier
+  versions, and verify the current PDF's contents and metadata manually before assignment.
+  Assignments freeze the current paper; verify anonymity first. The platform does not rewrite PDFs.
+- Use the event's existing judge invitation/role provisioning. Assign active judges and review
+  deadlines, recording known conflicts. Judges sign in to `/judge/round1`, see only their own
+  assigned papers, and save drafts or submit locked assessments. Organizers can reopen a locked
+  review with a reason and a new due date; judge recusals and organizer exclusions are audited.
+- Deliberation averages only eligible completed scores, never missing entries. Organizers choose
+  finalists manually and explicitly approve publication. The published list uses team numbers
+  only (no team profiles are published); each registered team sees its own private outcome.
+  Use the organizer CSV for manual fallback and keep the export in approved private storage.
+- Round 1 tables and the private PDF bucket deny client access. The authenticated application
+  checks each download before issuing a 60-second signed URL; do not forward the URLs or files.
+  `round1-db.test.ts` exercises the real PostgreSQL policies and independent identities;
+  `round1-app.test.ts` covers flag, route authorization, PDF limits and download signing.
+
 ## Preview Deployment Instructions (Vercel)
 
 1. Connect the club-owned GitHub repository to a club-owned **Vercel** project.
