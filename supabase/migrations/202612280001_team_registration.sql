@@ -147,6 +147,26 @@ create trigger trg_teams_clear_waitlist
 before update on public.teams
 for each row execute function public.clear_stale_waitlist();
 
+-- A withdrawn team whose members have all moved on has nobody to reinstate.
+create or replace function public.prevent_empty_team_reinstatement()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if old.status = 'withdrawn' and new.status <> 'withdrawn' and not exists (
+    select 1 from public.team_memberships where team_id = new.id and status = 'accepted'
+  ) then
+    raise exception 'no_members_to_reinstate';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger trg_teams_prevent_empty_reinstatement
+before update on public.teams
+for each row execute function public.prevent_empty_team_reinstatement();
+
 -- A student cannot change their program once their team has requested registration.
 create or replace function public.enforce_program_frozen_for_submitted_team()
 returns trigger

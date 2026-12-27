@@ -561,6 +561,20 @@ describe("P0.3 with the organizer dashboard's team actions", () => {
 
     expect(await db.teamRow(team.id)).toMatchObject({ status: "forming", waitlisted_at: null });
   });
+
+  it("does not reinstate a withdrawn team once every member has moved on", async () => {
+    const team = await db.team(["mba", "mba"]);
+    const reviewer = await organizer();
+    await setStatus(reviewer, team.id, "withdraw");
+    for (const member of [team.captain, ...team.others]) {
+      await db.rpc(member, "create_team", EVENT_ID, "Moved on");
+    }
+
+    await expect(setStatus(reviewer, team.id, "return_to_forming")).rejects.toThrow(
+      "no_members_to_reinstate"
+    );
+    expect(await db.teamRow(team.id)).toMatchObject({ status: "withdrawn", size: 0 });
+  });
 });
 
 describe("P0.3 team finder and privacy", () => {
