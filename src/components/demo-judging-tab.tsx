@@ -180,7 +180,10 @@ export function DemoJudgingTab() {
     round1: ROUND_CONFIG.round1.initialComments,
     round2: ROUND_CONFIG.round2.initialComments,
   });
-  const [draftComment, setDraftComment] = useState("");
+  const [draftCommentByRound, setDraftCommentByRound] = useState<Record<JudgingRound, string>>({
+    round1: "",
+    round2: "",
+  });
 
   const config = ROUND_CONFIG[round];
   const myScores = scoresByRound[round];
@@ -210,7 +213,7 @@ export function DemoJudgingTab() {
 
   function handleAddComment(event: React.FormEvent) {
     event.preventDefault();
-    const trimmed = draftComment.trim();
+    const trimmed = draftCommentByRound[round].trim();
     if (!trimmed) return;
     setCommentsByRound((prev) => ({
       ...prev,
@@ -224,7 +227,7 @@ export function DemoJudgingTab() {
         },
       ],
     }));
-    setDraftComment("");
+    setDraftCommentByRound((prev) => ({ ...prev, [round]: "" }));
   }
 
   return (
@@ -437,8 +440,10 @@ export function DemoJudgingTab() {
                 <form onSubmit={handleAddComment} className="mt-3 flex gap-2">
                   <input
                     type="text"
-                    value={draftComment}
-                    onChange={(e) => setDraftComment(e.target.value)}
+                    value={draftCommentByRound[round]}
+                    onChange={(e) =>
+                      setDraftCommentByRound((prev) => ({ ...prev, [round]: e.target.value }))
+                    }
                     placeholder="Add a collaborative note (preview only, not saved)..."
                     aria-label="Add a judge deliberation comment"
                     className="min-h-[44px] flex-1 rounded-md border border-surface-border px-3 text-xs text-ink placeholder:text-ink-muted"
