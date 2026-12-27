@@ -143,6 +143,22 @@ describe("organizer actions", () => {
     );
     expect(session.rpc).not.toHaveBeenCalled();
   });
+
+  it("uses team lead wording if the selected member is no longer on the roster", async () => {
+    vi.stubEnv("NEXT_PUBLIC_FEATURE_REGISTRATION", "true");
+    try {
+      session.rpc.mockResolvedValue({ error: { code: "P0001", message: "Captaincy can only go to a current team member." } });
+      const { organizerTeamAction } = await import("@/lib/teams/actions");
+      const userId = "00000000-0000-4000-8000-000000000002";
+      await expect(organizerTeamAction(null, form({ decision: "captain", teamId: UUID, userId, reason: "Roster update" })))
+        .resolves.toEqual({ ok: false, message: "Choose a current team member as team lead." });
+      expect(session.rpc).toHaveBeenCalledWith("organizer_set_captain", {
+        p_team_id: UUID, p_user_id: userId, p_reason: "Roster update",
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });
 
 function fixture(): OrganizerSnapshot {
@@ -379,6 +395,27 @@ describe("counts, filters and exports", () => {
     expect(current("/organizer")).toBe("Overview");
     expect(current("/organizer/registered")).toBe("Registered teams");
     expect(current("/organizer/teams/abc")).toBe("Teams");
+  });
+
+  it("identifies the team lead and explains what transferring the role does", async () => {
+    signIn(["organizer"], "aal2");
+    session.rpc.mockResolvedValue({ data: [{
+      id: UUID, name: "Alpha", status: "pending_review", teamNumber: null, waitlisted: false, blockers: [],
+      members: [
+        { userId: "alice", name: "Alice", program: "remote_mba", role: "captain" },
+        { userId: "blair", name: "Blair", program: "weekend_mba", role: "member" },
+      ],
+    }] });
+    const { default: Page } = await import("@/app/organizer/team-reviews/page");
+    const html = renderToStaticMarkup(await Page());
+
+    expect(html).toContain("<li>Alice · Remote MBA · Team lead</li>");
+    expect(html).toContain("<li>Blair · Weekend MBA</li>");
+    expect(html).not.toMatch(/>[\s\w·]*captain/i);
+    expect(html).toContain('New team lead<select name="userId"');
+    expect(html).toContain('<option value="blair">Blair</option>');
+    expect(html).toMatch(/<button(?=[^>]*\bname="decision")(?=[^>]*\bvalue="captain")[^>]*>Transfer team lead<\/button>/);
+    expect(html).toContain("Transferring the role moves roster-management rights to the selected team member.");
   });
 
   it("exports only the required roster fields", () => {

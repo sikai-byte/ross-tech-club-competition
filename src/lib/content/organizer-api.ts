@@ -81,6 +81,9 @@ export function updateEventCopy(request: Request) {
       : await client.rpc("publish_event_copy", { p_event_id: DEFAULT_EVENT_ID, p_copy: fields });
 
     if (result.error?.code === "P0002" || result.error?.code === "23503") return notFound();
+    if (result.error?.code === "PT409") {
+      return NextResponse.json({ error: result.error.message }, { status: 409 });
+    }
     if (result.error?.code === "23514" && result.error.message.includes("events_registration_window_valid")) {
       return NextResponse.json({
         error: "Check the submitted fields.",

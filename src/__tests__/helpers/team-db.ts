@@ -4,7 +4,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "fs";
 import { createServer } from "net";
 import { tmpdir } from "os";
 import path from "path";
-import { Pool } from "pg";
+import { Pool, type PoolClient } from "pg";
 import type { ProgramCategory, RoleType } from "@/lib/domain/types";
 
 export const EVENT_ID = "20270000-0000-4000-8000-000000000001";
@@ -81,16 +81,15 @@ export async function startTeamDatabase() {
     return (await pool.query(query, params)).rows as T[];
   }
 
-  /** Runs one statement as PostgREST would for this signed-in user (RLS applies). */
-  async function as<T = Record<string, unknown>>(
+  async function transactionAs<T>(
     user: Student | null,
-    query: string,
-    params: unknown[] = []
+    run: (client: PoolClient) => Promise<T>,
+    service = false,
   ) {
     const client = await pool.connect();
     try {
       await client.query("begin");
-      await client.query(`set local role ${user ? "authenticated" : "anon"}`);
+      await client.query(`set local role ${service ? "service_role" : user ? "authenticated" : "anon"}`);
       await client.query("select set_config('request.jwt.claims', $1, true)", [
         user
           ? JSON.stringify({
@@ -99,17 +98,27 @@ export async function startTeamDatabase() {
               aal: user.aal,
               role: "authenticated",
             })
-          : "",
+          : service ? '{"role":"service_role"}' : "",
       ]);
-      const result = await client.query(query, params);
+      const result = await run(client);
       await client.query("commit");
-      return result.rows as T[];
+      return result;
     } catch (error) {
       await client.query("rollback");
       throw error;
     } finally {
       client.release();
     }
+  }
+
+  /** Runs one statement as PostgREST would for this signed-in user (RLS applies). */
+  async function as<T = Record<string, unknown>>(
+    user: Student | null,
+    query: string,
+    params: unknown[] = [],
+    service = false,
+  ) {
+    return transactionAs(user, async (client) => (await client.query(query, params)).rows as T[], service);
   }
 
   async function rpc<T = unknown>(user: Student | null, fn: string, ...args: unknown[]) {
@@ -119,6 +128,12 @@ export async function startTeamDatabase() {
       `select public.${fn}(${placeholders}) as result`,
       args
     );
+    return row!.result;
+  }
+
+  async function serviceRpc<T = unknown>(fn: string, ...args: unknown[]) {
+    const placeholders = args.map((_, i) => `$${i + 1}`).join(", ");
+    const [row] = await as<{ result: T }>(null, `select public.${fn}(${placeholders}) as result`, args, true);
     return row!.result;
   }
 
@@ -223,7 +238,7 @@ export async function startTeamDatabase() {
     rmSync(dir, { recursive: true, force: true });
   }
 
-  return { sql, as, rpc, reset, student, accept, invite, team, teamRow, stop };
+  return { sql, as, transactionAs, rpc, serviceRpc, reset, student, accept, invite, team, teamRow, stop };
 }
 
 export type TeamDatabase = Awaited<ReturnType<typeof startTeamDatabase>>;

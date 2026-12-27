@@ -138,5 +138,11 @@ describe("organizer content routes", () => {
     expect(await invalidWindow.json()).toMatchObject({
       fieldErrors: { "copy.registrationCloseAt": "Registration must close after it opens." },
     });
+
+    const message = "Registration is locked at kickoff. Reload the editor to publish copy changes.";
+    rpc.mockResolvedValueOnce({ error: { code: "PT409", message } });
+    const locked = await patchEvent(request("PATCH", { action: "publish", copy }));
+    expect(locked.status).toBe(409);
+    expect(await locked.json()).toEqual({ error: message });
   });
 });

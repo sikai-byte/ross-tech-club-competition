@@ -26,7 +26,9 @@ export interface EventContent {
   announcements: EventAnnouncement[];
 }
 
-export interface OrganizerEventContent extends EventContent {
+type RegistrationLock = { kickoffLockedAt?: string };
+
+export interface OrganizerEventContent extends EventContent, RegistrationLock {
   eventDraft: EventCopy | null;
 }
 
@@ -69,10 +71,11 @@ export function selectPublishedContent(content: EventContent): EventContent | nu
   };
 }
 
-async function loadContent(client: Client, eventId: string, publicOnly: boolean): Promise<EventContent | null> {
-  const eventQuery = client.from("events").select(
-    "id,slug,name,term_label,tagline,hero_summary,timezone,registration_open_at,registration_close_at,max_registered_participants,waitlist_enabled,registration_enabled,prize_copy,contact_emails,maizepages_url,status"
-  ).eq("id", eventId);
+async function loadContent(client: Client, eventId: string, publicOnly: boolean): Promise<(EventContent & RegistrationLock) | null> {
+  const eventColumns = "id,slug,name,term_label,tagline,hero_summary,timezone,registration_open_at,registration_close_at,max_registered_participants,waitlist_enabled,registration_enabled,prize_copy,contact_emails,maizepages_url,status";
+  const events = client.from("events");
+  const eventQuery = (publicOnly ? events.select(eventColumns) : events.select(`${eventColumns},kickoff_locked_at`))
+    .eq("id", eventId);
   const event = await (publicOnly ? eventQuery.eq("status", "published") : eventQuery).maybeSingle();
   if (event.error) throw new Error("Could not load event.");
   if (!event.data) return null;
@@ -99,8 +102,10 @@ async function loadContent(client: Client, eventId: string, publicOnly: boolean)
 
   if (m.error || s.error || f.error || a.error) throw new Error("Could not load event content.");
 
+  const { kickoffLockedAt, ...competitionEvent } = fromDatabaseFields<CompetitionEvent & { kickoffLockedAt?: string | null }>(event.data);
   return {
-    event: fromDatabaseFields<CompetitionEvent>(event.data),
+    event: competitionEvent,
+    ...(!publicOnly && kickoffLockedAt ? { kickoffLockedAt } : {}),
     milestones: (m.data ?? []).map(fromDatabaseFields<EventMilestone>),
     sponsors: (s.data ?? []).map(fromDatabaseFields<EventSponsor>),
     faqs: (f.data ?? []).map(fromDatabaseFields<EventFaqItem>),

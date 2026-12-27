@@ -13,12 +13,13 @@ const NAV = [
   ["/organizer/content", "Content"],
 ] as const;
 
-export function OrganizerNav() {
+export function OrganizerNav({ kickoff = false }: { kickoff?: boolean }) {
   const pathname = usePathname();
+  const entries = kickoff ? [...NAV, ["/organizer/kickoff", "Kickoff"]] : NAV;
 
   return (
     <nav aria-label="Organizer navigation" className="flex gap-4 overflow-x-auto pb-2 text-sm font-medium">
-      {NAV.map(([href, label]) => {
+      {entries.map(([href, label]) => {
         const active = pathname === href || (href !== "/organizer" && pathname.startsWith(`${href}/`));
         return (
           <Link
