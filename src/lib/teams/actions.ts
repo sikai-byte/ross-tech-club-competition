@@ -161,13 +161,13 @@ export async function createTeam(_: CreateTeamState | null, form: FormData): Pro
 export async function updateTeamListing(_: ActionState | null, form: FormData) {
   return callTeamRpc(
     form,
-    { teamId: id, name: text, discoverable: checkbox, rolesSought: text, description: text },
+    { teamId: id, name: text, discoverable: checkbox, description: text },
     "update_team_listing",
     (i) => ({
       p_team_id: i.teamId,
       p_name: i.name,
       p_discoverable: i.discoverable,
-      p_roles_sought: i.rolesSought,
+      p_roles_sought: "",
       p_description: i.description,
     }),
     "Team listing saved."

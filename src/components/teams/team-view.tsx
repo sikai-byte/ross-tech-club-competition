@@ -241,15 +241,6 @@ function TeamDetails({ workspace, team }: { workspace: TeamWorkspace; team: MyTe
                 />
               </label>
               <label className={labelClass}>
-                Roles sought
-                <input
-                  name="rolesSought"
-                  maxLength={200}
-                  defaultValue={team.rolesSought ?? ""}
-                  className={inputClass}
-                />
-              </label>
-              <label className={labelClass}>
                 Short description
                 <textarea
                   name="description"
