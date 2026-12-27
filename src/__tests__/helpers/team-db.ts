@@ -68,7 +68,7 @@ export async function startTeamDatabase() {
     max: 20,
   });
   // Sockets can still be closing when stop() shuts the server down.
-  pool.on("connect", (client) => client.on("error", () => {}));
+  pool.on("error", () => {});
   await pool.query(SUPABASE_SHIM);
   const migrations = path.resolve(__dirname, "../../../supabase/migrations");
   for (const file of readdirSync(migrations).sort()) {
