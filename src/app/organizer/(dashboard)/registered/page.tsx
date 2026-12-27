@@ -4,7 +4,7 @@ import { DEFAULT_EVENT_ID } from "@/lib/config/event-defaults";
 import { formatTeamNumber } from "@/lib/domain/eligibility";
 import { loadOrganizerSnapshot } from "@/lib/organizer/data";
 import { requireOrganizer } from "@/lib/organizer/guard";
-import { buildTeams, filterTeams, PROGRAM_LABELS, TEAM_STATUS_LABELS } from "@/lib/organizer/roster";
+import { buildTeams, filterTeams, programLabel, TEAM_STATUS_LABELS } from "@/lib/organizer/roster";
 
 export default async function RegisteredTeamsPage() {
   const { supabase } = await requireOrganizer();
@@ -38,8 +38,7 @@ export default async function RegisteredTeamsPage() {
                   <li key={member.id}>
                     {member.full_name || member.email}{" "}
                     <span className="text-xs text-ink-muted">
-                      {PROGRAM_LABELS[member.program_category ?? "undeclared"]}
-                      {member.isCaptain && " · Captain"}
+                      {programLabel(member)}
                     </span>
                   </li>
                 ))}

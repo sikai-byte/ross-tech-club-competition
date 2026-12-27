@@ -73,7 +73,7 @@ export default async function RosterPage({ searchParams }: { searchParams: Promi
                 <p className="font-semibold text-ink">{row.fullName || "(no name yet)"}</p>
                 <p className="break-all text-xs text-ink-muted">{row.email}</p>
               </div>
-              <p>{PROGRAM_LABELS[row.program]}</p>
+              <p>{row.programLabel}</p>
               <p>
                 {row.teamId ? (
                   <Link href={`/organizer/teams/${row.teamId}`} className={linkClass}>
