@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MfaLevel, RoleType } from "@/lib/domain/types";
@@ -39,7 +40,9 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
+const pathname = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({
+  usePathname: pathname,
   redirect: (url: string) => {
     throw new Error(`redirect:${url}`);
   },
@@ -310,6 +313,28 @@ describe("counts, filters and exports", () => {
     expect(html).toContain("Alpha");
     expect(html).not.toContain('value="withdrawn"');
     expect(html).not.toContain("Echo");
+  });
+
+  it("lists only officially registered teams on the registered teams tab", async () => {
+    signIn(["organizer"], "aal2");
+    session.from.mockImplementation(tables({ teams: fixture().teams }));
+    const { default: Page } = await import("@/app/organizer/(dashboard)/registered/page");
+    const html = renderToStaticMarkup(await Page());
+    expect(html).toContain("2 officially registered teams");
+    expect(html).toContain("Alpha");
+    expect(html).toContain("Bravo");
+    for (const name of ["Charlie", "Delta", "Echo"]) expect(html).not.toContain(name);
+  });
+
+  it("highlights the current organizer tab", async () => {
+    const { OrganizerNav } = await import("@/components/organizer/nav");
+    const current = (path: string) => {
+      pathname.mockReturnValue(path);
+      return renderToStaticMarkup(createElement(OrganizerNav)).match(/aria-current="page"[^>]*>([^<]+)/)?.[1];
+    };
+    expect(current("/organizer")).toBe("Overview");
+    expect(current("/organizer/registered")).toBe("Registered teams");
+    expect(current("/organizer/teams/abc")).toBe("Teams");
   });
 
   it("exports only the required roster fields", () => {

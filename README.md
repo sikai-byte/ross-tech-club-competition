@@ -79,7 +79,7 @@ changes, including deadline and sponsor edits, are recorded in the audit log.
 
 ## Organizer Dashboard
 
-`/organizer` provides overview counts, roster and team review, private CSV exports, organizer access management and the audit log. It requires an active `organizer` role and an `aal2` session; organizers set up or enter their authenticator code at `/organizer/mfa`. Sign-in currently requires `NEXT_PUBLIC_FEATURE_REGISTRATION=true`.
+`/organizer` provides overview counts, roster and team review, a registered teams tab (registered and locked teams only), private CSV exports, organizer access management and the audit log. It requires an active `organizer` role and an `aal2` session; organizers set up or enter their authenticator code at `/organizer/mfa`. Sign-in currently requires `NEXT_PUBLIC_FEATURE_REGISTRATION=true`.
 
 - Create the first organizer's `role_assignments` row with the service role. Later organizer grants and revocations happen on `/organizer/access`; RLS blocks direct writes to organizer roles.
 - Team status changes, exceptions, invitation revocations and exports are written to `audit_events`, as are changes to the event's registration settings.
