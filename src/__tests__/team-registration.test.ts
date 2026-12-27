@@ -590,11 +590,11 @@ describe("P0.3 team finder and privacy", () => {
     expect((await directory(viewer)).students).toEqual([]);
   });
 
-  it("projects only name and program for an opt-in saved on the profile itself", async () => {
+  it("publishes what the profile form's opt-in promises until a listing narrows it", async () => {
     const viewer = await db.student();
     const listed = await db.student({ name: "Profile Opt In" });
     await db.sql(
-      "update public.profiles set bio = 'Private', skills = '{SQL}' where id = $1",
+      "update public.profiles set bio = 'My bio', skills = '{SQL}', experience = 'Private' where id = $1",
       [listed.id]
     );
     await db.as(listed, "update public.profiles set discoverable_opt_in = true where id = $1", [
@@ -606,11 +606,15 @@ describe("P0.3 team finder and privacy", () => {
         userId: listed.id,
         name: "Profile Opt In",
         program: "mba",
-        bio: null,
-        skills: [],
+        bio: "My bio",
+        skills: ["SQL"],
         availability: null,
       },
     ]);
+    expect((await workspace(listed)).listing).toMatchObject({ showBio: true, showSkills: true });
+
+    await db.rpc(listed, "set_directory_listing", EVENT_ID, true, false, false, null);
+    expect((await directory(viewer)).students).toMatchObject([{ bio: null, skills: [] }]);
   });
 
   it("denies the public, judges and direct table reads of other students", async () => {

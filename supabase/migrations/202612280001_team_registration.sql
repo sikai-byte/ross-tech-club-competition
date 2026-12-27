@@ -971,8 +971,9 @@ begin
         'userId', p.id,
         'name', p.full_name,
         'program', p.program_category,
-        'bio', case when l.show_bio then p.bio end,
-        'skills', case when l.show_skills then to_jsonb(p.skills) else '[]'::jsonb end,
+        -- The profile form's opt-in covers bio and skills until a listing narrows it.
+        'bio', case when coalesce(l.show_bio, true) then p.bio end,
+        'skills', case when coalesce(l.show_skills, true) then to_jsonb(p.skills) else '[]'::jsonb end,
         'availability', l.availability
       ) order by p.full_name, p.id), '[]'::jsonb)
       from public.profiles p
@@ -1084,8 +1085,8 @@ begin
     'listing', (
       select jsonb_build_object(
         'optedIn', v_profile.discoverable_opt_in,
-        'showBio', coalesce(l.show_bio, false),
-        'showSkills', coalesce(l.show_skills, false),
+        'showBio', coalesce(l.show_bio, v_profile.discoverable_opt_in),
+        'showSkills', coalesce(l.show_skills, v_profile.discoverable_opt_in),
         'availability', l.availability,
         'profileComplete', trim(v_profile.full_name) <> '' and v_profile.program_category is not null
       )
