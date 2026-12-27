@@ -45,6 +45,14 @@ pass = "env(RESEND_SMTP_API_KEY)"
 admin_email = "env(AUTH_FROM_EMAIL)"
 sender_name = "Ross Tech Club Competition"
 
+[auth.email.template.magic_link]
+subject = "Your 6-digit Ross Tech Club verification code"
+content_path = "./supabase/templates/magic_link.html"
+
+[auth.email.template.confirmation]
+subject = "Confirm your email with your 6-digit Ross Tech Club code"
+content_path = "./supabase/templates/confirmation.html"
+
 [auth.rate_limit]
 # Strict auth rate limits to protect against OTP abuse and brute-force guessing
 email_sent = 10
