@@ -14,7 +14,6 @@ interface RubricCriterion {
 
 interface PeerScore {
   judge: string;
-  total: number;
   scores: Record<string, number>;
   comment: string;
 }
@@ -70,14 +69,12 @@ const ROUND_CONFIG: Record<
     peers: [
       {
         judge: "Judge B (External PM)",
-        total: 8.6,
         scores: { problem: 9, product: 9, impact: 8, clarity: 8 },
         comment:
           "Strong user discovery and crisp failure-mode analysis. Would probe pricing sensitivity in Finals.",
       },
       {
         judge: "Judge C (Alumni Eng Lead)",
-        total: 8.1,
         scores: { problem: 8, product: 8, impact: 8, clarity: 9 },
         comment:
           "Realistic technical architecture with sensible human-in-the-loop checkpoints.",
@@ -131,14 +128,12 @@ const ROUND_CONFIG: Record<
     peers: [
       {
         judge: "Judge B (External PM)",
-        total: 9.1,
         scores: { execution: 9, ai_use: 9, value: 9, demo: 10 },
         comment:
           "Cleanest live demo of the morning—handled the compliance constraint cleanly during Q&A.",
       },
       {
         judge: "Judge C (Alumni Eng Lead)",
-        total: 8.8,
         scores: { execution: 9, ai_use: 9, value: 8, demo: 9 },
         comment: "Solid repo structure and reproducible local walkthrough.",
       },
@@ -154,12 +149,15 @@ const ROUND_CONFIG: Record<
   },
 };
 
-function computeWeightedScore(
-  criteria: RubricCriterion[],
+export function computeWeightedScore(
+  criteria: Pick<RubricCriterion, "id" | "weight">[],
   scores: Record<string, number>
 ): number {
-  const total = criteria.reduce((sum, c) => sum + ((scores[c.id] ?? 0) * c.weight) / 100, 0);
-  return Math.round(total * 10) / 10;
+  const weightedPoints = criteria.reduce(
+    (sum, c) => sum + (scores[c.id] ?? 0) * c.weight,
+    0
+  );
+  return Math.round(weightedPoints / 10) / 10;
 }
 
 export function DemoJudgingTab() {
@@ -190,7 +188,11 @@ export function DemoJudgingTab() {
   const isSubmitted = submittedByRound[round];
   const myWeighted = computeWeightedScore(config.criteria, myScores);
 
-  const allTotals = [myWeighted, ...config.peers.map((p) => p.total)];
+  const peerTotals = config.peers.map((peer) => ({
+    ...peer,
+    total: computeWeightedScore(config.criteria, peer.scores),
+  }));
+  const allTotals = [myWeighted, ...peerTotals.map((p) => p.total)];
   const panelAverage =
     Math.round((allTotals.reduce((a, b) => a + b, 0) / allTotals.length) * 10) / 10;
 
@@ -399,7 +401,7 @@ export function DemoJudgingTab() {
             <div className="mt-5 space-y-5">
               {/* Peer judge breakdown */}
               <div className="space-y-3">
-                {config.peers.map((peer) => (
+                {peerTotals.map((peer) => (
                   <div
                     key={peer.judge}
                     className="rounded-lg border border-surface-border bg-surface-muted p-3.5"
