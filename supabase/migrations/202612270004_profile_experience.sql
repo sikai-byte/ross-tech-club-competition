@@ -1,7 +1,25 @@
 alter table public.profiles
   add column experience text,
+  add column graduation_year integer check (graduation_year between 2020 and 2040),
+  add column prior_industry text check (char_length(prior_industry) <= 120),
+  add column target_industry text check (char_length(target_industry) <= 120),
+  add column cv_storage_path text check (cv_storage_path = id::text || '/cv.pdf'),
+  add column cv_filename text check (char_length(cv_filename) <= 255),
+  add column cv_uploaded_at timestamptz,
   add constraint profiles_experience_length
     check (experience is null or char_length(experience) <= 500);
+
+do $$
+begin
+  if to_regclass('storage.buckets') is not null then
+    insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+    values ('participant-cvs', 'participant-cvs', false, 5242880, array['application/pdf'])
+    on conflict (id) do update set
+      public = false,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+  end if;
+end $$;
 
 -- Directory access must use a narrow projection, not a cross-user read of private profiles.
 drop policy profiles_participant_read_discoverable on public.profiles;

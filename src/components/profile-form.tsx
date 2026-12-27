@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { CV_MAX_BYTES } from "@/lib/config/cv";
 import { PROGRAM_CATEGORY_LABELS, profileUpdateSchema } from "@/lib/domain/profile";
 import type { UserProfile } from "@/lib/domain/types";
 
@@ -22,18 +23,55 @@ export function ProfileForm({ profile, onboarding, synthetic }: {
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[] | undefined>>({});
   const [saved, setSaved] = useState(false);
+  const [cv, setCv] = useState({ cvFilename: profile.cvFilename, cvUploadedAt: profile.cvUploadedAt });
+  const [cvBusy, setCvBusy] = useState(false);
+  const [cvError, setCvError] = useState("");
   const blank = onboarding && synthetic;
+
+  async function uploadCv(file: File) {
+    const body = new FormData();
+    body.set("file", file);
+    const response = await fetch("/api/profile/cv", { method: "POST", body });
+    if (!response.ok) throw new Error("CV upload failed");
+    setCv(await response.json());
+  }
+
+  async function manageCv(method: "GET" | "DELETE") {
+    setCvBusy(true);
+    setCvError("");
+    try {
+      const response = await fetch("/api/profile/cv", { method, cache: "no-store" });
+      if (!response.ok) throw new Error("CV request failed");
+      if (method === "DELETE") setCv({ cvFilename: null, cvUploadedAt: null });
+      else window.location.assign((await response.json()).signedUrl);
+    } catch {
+      setCvError(method === "DELETE" ? "Could not remove your CV. Try again." : "Could not download your CV. Try again.");
+    } finally {
+      setCvBusy(false);
+    }
+  }
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaved(false);
     setError("");
+    setCvError("");
     setFieldErrors({});
     const form = new FormData(event.currentTarget);
+    const file = form.get("cv");
+    const selectedCv = file instanceof File && file.name ? file : null;
+    if (selectedCv && (!selectedCv.size || selectedCv.size > CV_MAX_BYTES || selectedCv.type !== "application/pdf")) {
+      setCvError("Select a PDF no larger than 5 MB.");
+      return;
+    }
+    const graduationYear = form.get("graduationYear");
     const parsed = profileUpdateSchema.safeParse({
       fullName: form.get("fullName"),
       programCategory: form.get("programCategory"),
       programDetail: form.get("programDetail"),
+      graduationYear: graduationYear ? Number(graduationYear) : null,
+      priorIndustry: form.get("priorIndustry"),
+      targetIndustry: form.get("targetIndustry"),
       experience: form.get("experience"),
       bio: form.get("bio"),
       skills: parseTags(form.get("skills")),
@@ -46,6 +84,7 @@ export function ProfileForm({ profile, onboarding, synthetic }: {
       return;
     }
 
+    const cvInput = event.currentTarget.elements.namedItem("cv");
     setSubmitting(true);
     try {
       const response = await fetch("/api/profile", {
@@ -58,6 +97,15 @@ export function ProfileForm({ profile, onboarding, synthetic }: {
         setFieldErrors(data.fieldErrors ?? {});
         setError(data.message ?? "Could not save your profile. Try again.");
         return;
+      }
+      if (selectedCv) {
+        try {
+          await uploadCv(selectedCv);
+          if (cvInput instanceof HTMLInputElement) cvInput.value = "";
+        } catch {
+          setCvError("Your profile was saved, but your CV was not uploaded. Check that it is a valid PDF no larger than 5 MB and try again.");
+          return;
+        }
       }
       if (onboarding) window.location.assign("/dashboard");
       else {
@@ -120,6 +168,46 @@ export function ProfileForm({ profile, onboarding, synthetic }: {
             defaultValue={blank ? "" : profile.programDetail ?? ""} className={fieldClass} {...fieldFeedback("programDetail")} />
           {fieldError("programDetail")}
         </div>
+        <div>
+          <label htmlFor="graduationYear" className={labelClass}>Graduation year <span className="font-normal">(optional)</span></label>
+          <input id="graduationYear" name="graduationYear" type="number" min={2020} max={2040}
+            defaultValue={blank ? "" : profile.graduationYear ?? ""} className={fieldClass} {...fieldFeedback("graduationYear")} />
+          {fieldError("graduationYear")}
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {(["priorIndustry", "targetIndustry"] as const).map((name) => (
+            <div key={name}>
+              <label htmlFor={name} className={labelClass}>
+                {name === "priorIndustry" ? "Prior industry" : "Industry you want to go into"} <span className="font-normal">(optional)</span>
+              </label>
+              <input id={name} name={name} maxLength={120} defaultValue={blank ? "" : profile[name] ?? ""}
+                className={fieldClass} {...fieldFeedback(name)} />
+              {fieldError(name)}
+            </div>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset className="space-y-3 border-t border-surface-border pt-4" disabled={submitting || cvBusy}>
+        <legend className="pr-2 text-lg font-bold text-ross-navy">Private résumé</legend>
+        <label htmlFor="cv" className={labelClass}>CV or résumé <span className="font-normal">(optional)</span></label>
+        <input id="cv" name="cv" type="file" accept="application/pdf" className={fieldClass}
+          aria-describedby={cvError ? "cv-note cv-error" : "cv-note"} />
+        <p id="cv-note" className="text-sm text-ink-muted">
+          PDF only, up to 5 MB. Save your profile to upload or replace it. Only you and authorized organizers can access it; it never appears in teammate discovery.
+        </p>
+        {cv.cvFilename && (
+          <div className="space-y-2">
+            <p className="break-all text-sm text-ink">{cv.cvFilename}
+              {cv.cvUploadedAt && <> · Uploaded <time dateTime={cv.cvUploadedAt}>{cv.cvUploadedAt.slice(0, 10)}</time></>}
+            </p>
+            <div className="flex flex-wrap gap-4 text-sm font-semibold text-ross-navy">
+              <button type="button" className="underline" onClick={() => void manageCv("GET")}>Download CV</button>
+              <button type="button" className="underline" onClick={() => void manageCv("DELETE")}>Remove CV</button>
+            </div>
+          </div>
+        )}
+        {cvError && <p id="cv-error" role="alert" className="text-sm text-red-800">{cvError}</p>}
       </fieldset>
 
       <fieldset className="space-y-4 border-t border-surface-border pt-4" disabled={submitting}>
@@ -154,7 +242,7 @@ export function ProfileForm({ profile, onboarding, synthetic }: {
       </fieldset>
 
       <div className="flex flex-wrap items-center gap-4">
-        <button type="submit" disabled={submitting}
+        <button type="submit" disabled={submitting || cvBusy}
           className="rounded-md bg-ross-navy px-5 py-2.5 text-sm font-bold text-white hover:bg-ross-navy-soft disabled:opacity-60">
           {submitting ? "Saving…" : onboarding ? "Save and continue" : "Save profile"}
         </button>

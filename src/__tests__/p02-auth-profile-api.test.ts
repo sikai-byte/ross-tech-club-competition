@@ -1,5 +1,7 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as getProfile, PUT as putProfile } from "@/app/api/profile/route";
+import { DELETE as deleteCv, GET as getCv, POST as uploadCv } from "@/app/api/profile/cv/route";
 import { GET as getProfileById } from "@/app/api/profiles/[id]/route";
 import { GET as getAgreements } from "@/app/api/agreements/route";
 import { POST as acceptAgreement } from "@/app/api/agreements/accept/route";
@@ -7,6 +9,7 @@ import { POST as requestOtp } from "@/app/api/auth/request-otp/route";
 import { POST as verifyOtp } from "@/app/api/auth/verify-otp/route";
 import { POST as signOut } from "@/app/api/auth/sign-out/route";
 import { DEFAULT_EVENT_ID } from "@/lib/config/event-defaults";
+import { CV_BUCKET, CV_MAX_BYTES } from "@/lib/config/cv";
 import { getAuthenticatedContext } from "@/lib/auth/session";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/admin";
@@ -20,12 +23,18 @@ const user = { userId: "student-a", email: "alice.synthetic@umich.edu", roles: [
 const agreementId = "11111111-1111-4111-8111-111111111101";
 const approvedAgreement = { id: agreementId, version: "1.2", is_binding: true };
 const acceptedAt = "2027-01-21T18:30:00.000Z";
+const otherStudent = "22222222-2222-4222-8222-222222222222";
 const profileRow = {
   id: user.userId,
   email: user.email,
   full_name: "Alice Synthetic",
   program_category: "mba",
   program_detail: null,
+  graduation_year: 2027,
+  prior_industry: "Retail",
+  target_industry: "Technology",
+  cv_filename: null,
+  cv_uploaded_at: null,
   experience: "Prototyping",
   bio: null,
   skills: [],
@@ -40,6 +49,9 @@ const profileInput = {
   interests: [],
   discoverableOptIn: false,
   experience: profileRow.experience,
+  graduationYear: profileRow.graduation_year,
+  priorIndustry: profileRow.prior_industry,
+  targetIndustry: profileRow.target_industry,
 };
 
 function request(path: string, method: "PUT" | "POST", body: unknown) {
@@ -113,7 +125,10 @@ describe("P0.2 protected HTTP handlers", () => {
     for (const response of [await getProfile(), await profileById(user.userId)]) {
       expect(response.status).toBe(200);
       expect(await response.json()).toMatchObject({
-        profile: { id: user.userId, email: user.email, experience: profileRow.experience },
+        profile: {
+          id: user.userId, email: user.email, experience: profileRow.experience,
+          graduationYear: 2027, priorIndustry: "Retail", targetIndustry: "Technology",
+        },
       });
     }
     expect(profile.eq.mock.calls).toEqual([["id", user.userId], ["id", user.userId]]);
@@ -129,7 +144,10 @@ describe("P0.2 protected HTTP handlers", () => {
 
   it("rejects identity and privilege injection rather than sending any write", async () => {
     signedIn();
-    for (const forged of [{ id: "student-b" }, { email: "other@example.com" }, { role: "organizer" }, { roles: ["organizer"] }]) {
+    for (const forged of [
+      { id: "student-b" }, { email: "other@example.com" }, { role: "organizer" }, { roles: ["organizer"] },
+      { cvUrl: "https://example.com/cv.pdf" }, { cvStoragePath: "student-b/cv.pdf" },
+    ]) {
       const response = await putProfile(request("/api/profile", "PUT", { ...profileInput, ...forged }));
       expect(response.status).toBe(400);
     }
@@ -155,6 +173,9 @@ describe("P0.2 protected HTTP handlers", () => {
       full_name: profileInput.fullName,
       program_category: "mba",
       program_detail: null,
+      graduation_year: 2027,
+      prior_industry: "Retail",
+      target_industry: "Technology",
       experience: profileInput.experience,
       bio: null,
       interests: [],
@@ -164,6 +185,12 @@ describe("P0.2 protected HTTP handlers", () => {
     expect(first.is).toHaveBeenCalledWith("onboarding_completed_at", null);
     expect(edit.eq).toHaveBeenCalledExactlyOnceWith("id", user.userId);
     expect(from.mock.calls).toEqual([["profiles"], ["profiles"], ["profiles"]]);
+  });
+
+  it("rejects invalid demographic updates before opening storage", async () => {
+    signedIn();
+    expect((await putProfile(request("/api/profile", "PUT", { ...profileInput, graduationYear: 2041 }))).status).toBe(400);
+    expect(createServerSupabaseClient).not.toHaveBeenCalled();
   });
 
   it("returns the public non-binding provisional notice without exposing any acceptance", async () => {
@@ -244,6 +271,113 @@ describe("P0.2 protected HTTP handlers", () => {
   });
 });
 
+describe("private CV HTTP handlers", () => {
+  function pdfRequest(file?: File) {
+    const body = new FormData();
+    if (file) body.set("file", file);
+    return new Request("http://localhost/api/profile/cv", { method: "POST", body });
+  }
+
+  function downloadRequest(target?: string) {
+    const url = new URL("http://localhost/api/profile/cv");
+    if (target) url.searchParams.set("userId", target);
+    return new Request(url, { headers: { "x-role": "organizer" } });
+  }
+
+  it("requires authentication for uploading, downloading and removing", async () => {
+    expect((await uploadCv(pdfRequest())).status).toBe(401);
+    expect((await getCv(downloadRequest())).status).toBe(401);
+    expect((await deleteCv()).status).toBe(401);
+    expect(createServiceRoleSupabaseClient).not.toHaveBeenCalled();
+  });
+
+  it("rejects missing, oversized or spoofed PDFs before contacting storage", async () => {
+    signedIn();
+    for (const file of [
+      undefined,
+      new File(["not a PDF"], "fake.pdf", { type: "application/pdf" }),
+      new File(["%PDF-1.7"], "wrong-type.pdf", { type: "text/plain" }),
+      new File(["%PDF-", new Uint8Array(CV_MAX_BYTES)], "oversized.pdf", { type: "application/pdf" }),
+    ]) {
+      expect((await uploadCv(pdfRequest(file))).status).toBe(400);
+    }
+    expect(createServiceRoleSupabaseClient).not.toHaveBeenCalled();
+  });
+
+  it("uploads a PDF only to the session user's private key and records its metadata", async () => {
+    signedIn();
+    const upload = vi.fn().mockResolvedValue({ error: null });
+    const bucket = vi.fn().mockReturnValue({ upload });
+    const update = vi.fn().mockReturnValue(selectResult({ id: user.userId }));
+    database({ from: () => ({ ...selectResult({ id: user.userId }), update }) });
+    database({ storage: { from: bucket } }, true);
+
+    const response = await uploadCv(pdfRequest(new File(["%PDF-1.7"], "synthetic.pdf", { type: "application/pdf" })));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ cvFilename: "synthetic.pdf", cvUploadedAt: expect.any(String) });
+    expect(bucket).toHaveBeenCalledExactlyOnceWith(CV_BUCKET);
+    expect(upload).toHaveBeenCalledExactlyOnceWith(
+      `${user.userId}/cv.pdf`, expect.objectContaining({ name: "synthetic.pdf", type: "application/pdf" }),
+      { upsert: true, contentType: "application/pdf" },
+    );
+    expect(update).toHaveBeenCalledExactlyOnceWith({
+      cv_storage_path: `${user.userId}/cv.pdf`, cv_filename: "synthetic.pdf", cv_uploaded_at: expect.any(String),
+    });
+  });
+
+  it("denies downloading another profile's CV to participants and organizers without MFA", async () => {
+    for (const role of ["participant", "organizer"] as const) {
+      signedIn([role]);
+      expect((await getCv(downloadRequest(otherStudent))).status).toBe(403);
+    }
+    expect(createServiceRoleSupabaseClient).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])("signs the exact private object for owner or MFA organizer (organizer=%s)", async (organizer) => {
+    vi.mocked(getAuthenticatedContext).mockResolvedValue({
+      ...user, roles: organizer ? ["organizer"] : ["participant"], mfaLevel: organizer ? "aal2" : "aal1",
+    });
+    const target = organizer ? otherStudent : user.userId;
+    const profile = selectResult({ cv_storage_path: `${target}/cv.pdf` });
+    const createSignedUrl = vi.fn().mockResolvedValue({ data: { signedUrl: "https://storage.example.com/synthetic" } });
+    database({ from: () => profile });
+    database({ storage: { from: () => ({ createSignedUrl }) } }, true);
+    const response = await getCv(downloadRequest(organizer ? target : undefined));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(profile.eq).toHaveBeenCalledExactlyOnceWith("id", target);
+    expect(createSignedUrl).toHaveBeenCalledExactlyOnceWith(`${target}/cv.pdf`, 60, { download: "cv.pdf" });
+  });
+
+  it("does not sign nonexistent CVs, foreign object paths or records hidden by RLS", async () => {
+    signedIn();
+    const from = vi.fn();
+    database({ storage: { from } }, true);
+    for (const row of [null, { cv_storage_path: null }, { cv_storage_path: `${otherStudent}/cv.pdf` }]) {
+      database({ from: () => selectResult(row) });
+      expect((await getCv(downloadRequest())).status).toBe(404);
+    }
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it("removes only the caller's object and clears metadata only after storage succeeds", async () => {
+    signedIn();
+    const remove = vi.fn().mockResolvedValueOnce({ error: new Error("unavailable") }).mockResolvedValueOnce({ error: null });
+    const result = selectResult(null);
+    const update = vi.fn().mockReturnValue(result);
+    database({ from: () => ({ update }) });
+    database({ storage: { from: () => ({ remove }) } }, true);
+
+    expect((await deleteCv()).status).toBe(503);
+    expect(update).not.toHaveBeenCalled();
+    const response = await deleteCv();
+    expect(await response.json()).toEqual({ removed: true });
+    expect(remove.mock.calls).toEqual([[[`${user.userId}/cv.pdf`]], [[`${user.userId}/cv.pdf`]]]);
+    expect(update).toHaveBeenCalledExactlyOnceWith({ cv_storage_path: null, cv_filename: null, cv_uploaded_at: null });
+    expect(result.eq).toHaveBeenCalledExactlyOnceWith("id", user.userId);
+  });
+});
+
 describe("P0.2 public OTP HTTP handlers", () => {
   it("only sends an OTP to eligible addresses, leaving uninvited external requests indistinguishable", async () => {
     const signInWithOtp = vi.fn().mockResolvedValue({ error: null });
@@ -272,13 +406,14 @@ describe("P0.2 public OTP HTTP handlers", () => {
 
   it.each([[null, "/onboarding"], [acceptedAt, "/dashboard"]])(
     "provisions idempotently and routes verified students with completion %s to %s", async (completedAt, target) => {
-      const verify = vi.fn().mockResolvedValue({ data: { user: { id: user.userId } }, error: null });
+      const verify = vi.fn().mockResolvedValue({ data: { user: { id: user.userId, email: user.email, email_confirmed_at: acceptedAt } }, error: null });
       database({ auth: { verifyOtp: verify } });
       const profile = { ...selectResult({ onboarding_completed_at: completedAt }), upsert: vi.fn().mockResolvedValue({ error: null }) };
       const roles = { ...selectResult([]), upsert: vi.fn().mockReturnValue(selectResult({ role: "participant" })) };
       database({ from: (table: string) => table === "profiles" ? profile : roles }, true);
       const response = await verifyOtp(request("/api/auth/verify-otp", "POST", { email: user.email, code: "123456" }));
       expect(await response.json()).toEqual({ verified: true, redirectTo: target });
+      expect(verify).toHaveBeenCalledExactlyOnceWith({ email: user.email, token: "123456", type: "email" });
       expect(profile.upsert).toHaveBeenCalledWith({ id: user.userId, email: user.email }, { onConflict: "id", ignoreDuplicates: true });
       expect(roles.upsert).toHaveBeenCalledWith(
         { event_id: DEFAULT_EVENT_ID, user_id: user.userId, role: "participant" },
@@ -287,10 +422,29 @@ describe("P0.2 public OTP HTTP handlers", () => {
     },
   );
 
+  it.each([
+    { email: "unrelated@example.com", email_confirmed_at: acceptedAt },
+    { email: user.email, email_confirmed_at: null },
+  ])("rejects a provider response that does not confirm ownership of the requested address", async (providerUser) => {
+    const authSignOut = vi.fn().mockResolvedValue({ error: null });
+    const from = vi.fn();
+    database({ from }, true);
+    database({ auth: {
+      verifyOtp: vi.fn().mockResolvedValue({ data: { user: { id: user.userId, ...providerUser } }, error: null }),
+      signOut: authSignOut,
+    } });
+    const response = await verifyOtp(request("/api/auth/verify-otp", "POST", { email: user.email, code: "123456" }));
+    expect(response.status).toBe(403);
+    expect(from).not.toHaveBeenCalled();
+    expect(authSignOut).toHaveBeenCalledExactlyOnceWith({ scope: "local" });
+  });
+
   it("signs back out when an external judge invite is no longer valid", async () => {
     const authSignOut = vi.fn().mockResolvedValue({ error: null });
     database({ auth: {
-      verifyOtp: vi.fn().mockResolvedValue({ data: { user: { id: user.userId } }, error: null }),
+      verifyOtp: vi.fn().mockResolvedValue({
+        data: { user: { id: user.userId, email: "external@example.com", email_confirmed_at: acceptedAt } }, error: null,
+      }),
       signOut: authSignOut,
     } });
     const profile = { upsert: vi.fn().mockResolvedValue({ error: null }) };

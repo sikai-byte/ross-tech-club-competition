@@ -79,6 +79,11 @@ export interface UserProfile {
   fullName: string;
   programCategory: ProgramCategory | null;
   programDetail: string | null;
+  graduationYear: number | null;
+  priorIndustry: string | null;
+  targetIndustry: string | null;
+  cvFilename: string | null;
+  cvUploadedAt: string | null;
   experience: string | null;
   bio: string | null;
   skills: string[];

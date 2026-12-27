@@ -22,6 +22,19 @@ describe("profile validation", () => {
       expect(profileUpdateSchema.safeParse({ ...profileFields, ...patch }).success).toBe(false);
     }
   });
+
+  it("trims industry fields and accepts or clears a valid graduation year", () => {
+    expect(profileUpdateSchema.parse({ ...profileFields, graduationYear: 2027, priorIndustry: " Retail ", targetIndustry: " Tech " }))
+      .toMatchObject({ graduationYear: 2027, priorIndustry: "Retail", targetIndustry: "Tech" });
+    expect(profileUpdateSchema.parse({ ...profileFields, graduationYear: null })).toMatchObject({ graduationYear: null });
+  });
+
+  it.each([
+    { graduationYear: 2019 }, { graduationYear: 2041 }, { graduationYear: 2027.5 }, { graduationYear: "2027" },
+    { priorIndustry: "x".repeat(121) }, { targetIndustry: "x".repeat(121) },
+  ])("rejects invalid demographics: %o", (fields) => {
+    expect(profileUpdateSchema.safeParse({ ...profileFields, ...fields }).success).toBe(false);
+  });
 });
 
 describe("dashboard next action", () => {

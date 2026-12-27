@@ -3,7 +3,7 @@ import type { UserProfile } from "@/lib/domain/types";
 import { SYNTHETIC_PROFILES } from "@/lib/dev/synthetic-fixtures";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
-export const PROFILE_COLUMNS = "id, email, full_name, program_category, program_detail, experience, bio, skills, interests, discoverable_opt_in, onboarding_completed_at";
+export const PROFILE_COLUMNS = "id, email, full_name, program_category, program_detail, graduation_year, prior_industry, target_industry, cv_filename, cv_uploaded_at, experience, bio, skills, interests, discoverable_opt_in, onboarding_completed_at";
 
 export function mapProfile(row: {
   id: string;
@@ -11,6 +11,11 @@ export function mapProfile(row: {
   full_name: string;
   program_category: UserProfile["programCategory"];
   program_detail: string | null;
+  graduation_year: number | null;
+  prior_industry: string | null;
+  target_industry: string | null;
+  cv_filename: string | null;
+  cv_uploaded_at: string | null;
   experience: string | null;
   bio: string | null;
   skills: string[];
@@ -24,6 +29,11 @@ export function mapProfile(row: {
     fullName: row.full_name,
     programCategory: row.program_category,
     programDetail: row.program_detail,
+    graduationYear: row.graduation_year,
+    priorIndustry: row.prior_industry,
+    targetIndustry: row.target_industry,
+    cvFilename: row.cv_filename,
+    cvUploadedAt: row.cv_uploaded_at,
     experience: row.experience,
     bio: row.bio,
     skills: row.skills,

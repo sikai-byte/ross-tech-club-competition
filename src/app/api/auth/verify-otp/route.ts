@@ -66,9 +66,9 @@ export async function POST(request: Request) {
     }, { status: 503 });
   }
 
-  const email = normalizeEmail(parsed.data.email);
+  const requestedEmail = normalizeEmail(parsed.data.email);
   const { data: verifyData, error } = await supabase.auth.verifyOtp({
-    email,
+    email: requestedEmail,
     token: parsed.data.code,
     type: "email",
   });
@@ -92,6 +92,11 @@ export async function POST(request: Request) {
         : "Unable to finish signing in. Request a new code and try again.",
     }, { status });
   };
+
+  const email = normalizeEmail(verifyData.user.email ?? "");
+  if (!email || email !== requestedEmail || !verifyData.user.email_confirmed_at) {
+    return rejectSignIn(403);
+  }
 
   const userId = verifyData.user.id;
   const { error: profileError } = await adminSupabase.from("profiles")
