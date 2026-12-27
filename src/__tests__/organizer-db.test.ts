@@ -297,6 +297,22 @@ describe("team review and exceptions", () => {
   });
 });
 
+describe("expired invitations", () => {
+  it("can be cleared so the same email can be invited again", async () => {
+    const t = await addTeam(4, ["mba"]);
+    const insert = (id: string, age: string) =>
+      db.query(
+        `insert into team_invitations (id, event_id, team_id, direction, invitee_email, initiated_by, created_at, expires_at)
+         values ($1, $2, $3, 'team_invite', 'x@umich.edu', $4, now() - $5::interval, now() - $5::interval + interval '1 day')`,
+        [id, EVENT, t, uid(400), age]
+      );
+    await insert(uid(901), "2 days");
+    await expect(insert(uid(902), "0")).rejects.toThrow("idx_team_invitations_pending_unique");
+    await organizer("select organizer_revoke_invitation($1, 'expired')", [uid(901)]);
+    await insert(uid(902), "0");
+  });
+});
+
 describe("organizer access management", () => {
   const grant = (email: string, reason = "new committee member") =>
     organizer("select organizer_grant_access($1, $2, $3)", [EVENT, email, reason]);

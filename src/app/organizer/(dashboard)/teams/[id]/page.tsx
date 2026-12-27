@@ -136,9 +136,12 @@ export default async function TeamPage({
             <ul className="mt-2 divide-y divide-surface-border">
               {team.invitations.map((invite) => (
                 <li key={invite.id} className="py-3 text-sm">
-                  <p className="break-all font-semibold">{invite.invitee_email}</p>
+                  <p className="break-all font-semibold">
+                    {invite.invitee_email} {invite.expired && <Badge>Expired</Badge>}
+                  </p>
                   <p className="text-xs text-ink-muted">
-                    {invite.direction === "team_invite" ? "Team invitation" : "Join request"} · Expires{" "}
+                    {invite.direction === "team_invite" ? "Team invitation" : "Join request"} ·{" "}
+                    {invite.expired ? "Expired" : "Expires"}{" "}
                     {formatEastern(invite.expires_at)} ET
                   </p>
                   <form action={revokeInvitation} className="mt-2 flex flex-col gap-2 sm:flex-row">
@@ -148,12 +151,12 @@ export default async function TeamPage({
                       name="reason"
                       required
                       maxLength={500}
-                      aria-label={`Reason for revoking ${invite.invitee_email}`}
+                      aria-label={`Reason for ${invite.expired ? "clearing" : "revoking"} ${invite.invitee_email}`}
                       placeholder="Reason"
                       className={inputClass}
                     />
                     <button type="submit" className={`${secondaryButtonClass} whitespace-nowrap`}>
-                      Revoke
+                      {invite.expired ? "Clear" : "Revoke"}
                     </button>
                   </form>
                 </li>

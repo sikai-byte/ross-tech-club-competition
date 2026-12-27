@@ -51,7 +51,7 @@ export interface RosterEntry {
 
 export interface TeamEntry extends TeamRow {
   members: (ProfileRow & { isCaptain: boolean; acceptedAgreement: boolean })[];
-  invitations: InvitationRow[];
+  invitations: (InvitationRow & { expired: boolean })[];
   /** Why the team cannot be registered without action; empty once registered or withdrawn. */
   blockers: string[];
   actions: OutstandingAction[];
@@ -59,6 +59,9 @@ export interface TeamEntry extends TeamRow {
 
 export const isRegisteredStatus = (status: TeamStatus) =>
   status === "registered" || status === "locked";
+
+// Expiry does not update the stored status.
+const isExpired = (invite: InvitationRow, now: Date) => Date.parse(invite.expires_at) <= now.getTime();
 
 function index(snapshot: OrganizerSnapshot) {
   const profiles = new Map(snapshot.profiles.map((p) => [p.id, p]));
@@ -113,7 +116,9 @@ export function buildTeams(snapshot: OrganizerSnapshot, now: Date = new Date()):
           ? [{ ...profile, isCaptain: m.member_role === "captain", acceptedAgreement: agreed.has(m.user_id) }]
           : [];
       });
-      const invitations = snapshot.invitations.filter((i) => i.team_id === team.id);
+      const invitations = snapshot.invitations
+        .filter((i) => i.team_id === team.id)
+        .map((i) => ({ ...i, expired: isExpired(i, now) }));
       const open = team.status === "forming" || team.status === "pending_review";
       const blockers = open
         ? evaluateTeamRegistrationEligibility({
@@ -141,7 +146,7 @@ export function buildTeams(snapshot: OrganizerSnapshot, now: Date = new Date()):
       const actions: OutstandingAction[] = [];
       if (team.status === "pending_review") actions.push("team_review");
       if (team.status === "forming" && members.length < 4) actions.push("incomplete_team");
-      if (invitations.length > 0) actions.push("pending_invitation");
+      if (invitations.some((i) => !i.expired)) actions.push("pending_invitation");
 
       return { ...team, members, invitations, blockers, actions };
     })
@@ -152,7 +157,7 @@ export function buildTeams(snapshot: OrganizerSnapshot, now: Date = new Date()):
     );
 }
 
-export function buildRoster(snapshot: OrganizerSnapshot): RosterEntry[] {
+export function buildRoster(snapshot: OrganizerSnapshot, now: Date = new Date()): RosterEntry[] {
   const { profiles, teams, participantIds } = index(snapshot);
   const agreed = new Set(snapshot.agreementUserIds);
   const membershipByUser = new Map(snapshot.memberships.map((m) => [m.user_id, m]));
@@ -176,7 +181,7 @@ export function buildRoster(snapshot: OrganizerSnapshot): RosterEntry[] {
         actions.push("incomplete_team");
       }
       if (team?.status === "pending_review") actions.push("team_review");
-      if (snapshot.invitations.some((i) => i.invitee_email.toLowerCase() === email)) {
+      if (snapshot.invitations.some((i) => i.invitee_email.toLowerCase() === email && !isExpired(i, now))) {
         actions.push("pending_invitation");
       }
 

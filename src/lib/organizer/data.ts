@@ -153,8 +153,7 @@ export async function loadOrganizerSnapshot(
     roles,
     teams,
     memberships,
-    // Expiry does not update the stored status.
-    invitations: invitations.filter((i) => Date.parse(i.expires_at) > Date.now()),
+    invitations,
     agreementUserIds: acceptances.map((row) => row.user_id),
   };
 }

@@ -2,7 +2,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MfaLevel, RoleType } from "@/lib/domain/types";
-import { loadOrganizerSnapshot, type OrganizerSnapshot } from "@/lib/organizer/data";
+import type { OrganizerSnapshot } from "@/lib/organizer/data";
 import { buildExportRows, toCsv } from "@/lib/organizer/export";
 import { buildOverview, buildRoster, buildTeams, filterRoster } from "@/lib/organizer/roster";
 
@@ -200,15 +200,55 @@ function tables(rows: Record<string, unknown[]>) {
 }
 
 describe("counts, filters and exports", () => {
-  it("leaves expired invitations out of the pending list", async () => {
-    const invite = (id: string, offset: number) => ({
-      id,
+  it("does not count an expired invitation as an outstanding action", () => {
+    const snapshot = fixture();
+    const team = snapshot.teams[0]!;
+    const invitee = snapshot.profiles[0]!;
+    snapshot.invitations = [
+      {
+        id: "old",
+        team_id: team.id,
+        direction: "team_invite",
+        invitee_email: invitee.email,
+        status: "pending",
+        expires_at: "2027-01-01T00:00:00Z",
+      },
+    ];
+    const at = (iso: string) => {
+      const now = new Date(iso);
+      const entry = buildTeams(snapshot, now).find((t) => t.id === team.id)!;
+      return {
+        expired: entry.invitations.map((i) => i.expired),
+        team: entry.actions.includes("pending_invitation"),
+        roster: buildRoster(snapshot, now)
+          .find((e) => e.email === invitee.email)!
+          .actions.includes("pending_invitation"),
+      };
+    };
+    expect(at("2026-12-31T23:59:59Z")).toEqual({ expired: [false], team: true, roster: true });
+    expect(at("2027-01-01T00:00:00Z")).toEqual({ expired: [true], team: false, roster: false });
+  });
+
+  it("lets organizers clear an expired invitation from team review", async () => {
+    signIn(["organizer"], "aal2");
+    const team = fixture().teams[0]!;
+    const invite = {
+      id: "old",
+      team_id: team.id,
+      direction: "team_invite",
+      invitee_email: "late@umich.edu",
       status: "pending",
-      expires_at: new Date(Date.now() + offset).toISOString(),
-    });
-    const supabase = { from: tables({ team_invitations: [invite("old", -1000), invite("live", 60_000)] }) };
-    const snapshot = await loadOrganizerSnapshot(supabase as never, "event");
-    expect(snapshot.invitations.map((i) => i.id)).toEqual(["live"]);
+      expires_at: "2020-01-01T00:00:00Z",
+    };
+    session.from.mockImplementation(tables({ teams: [team], team_invitations: [invite] }));
+    const { default: Page } = await import("@/app/organizer/(dashboard)/teams/[id]/page");
+    const html = renderToStaticMarkup(
+      await Page({ params: Promise.resolve({ id: team.id }), searchParams: Promise.resolve({}) })
+    );
+    expect(html).toContain("late@umich.edu");
+    expect(html).toContain("Expired");
+    expect(html).toContain('value="old"');
+    expect(html).toContain("Clear");
   });
 
   it("counts registered participants from registered and locked teams only", () => {
