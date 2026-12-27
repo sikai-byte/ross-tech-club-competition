@@ -13,14 +13,48 @@ export const dynamic = "force-dynamic";
 export default async function FinalsGalleryPage() {
   if (!finalsEnabled()) notFound();
   const db = createServiceRoleSupabaseClient();
-  if (!db) notFound();
+  if (!db) {
+    return (
+      <ParticipantPage
+        user={null}
+        event={APPROVED_EVENT_DEFAULTS}
+        eyebrow="Competition results · Finals"
+        title="Finals results & finalist gallery"
+        description="Approved competition awards and team-consented public finalist demos. Judge scorecards and private repositories remain confidential."
+      >
+        <section className={roundCard}>
+          <h2 className="text-lg font-semibold text-ross-navy">Results not yet published</h2>
+          <p className="mt-2 text-sm text-ink-muted">
+            Official awards and consented finalist demos will appear here once organizers publish them after live finals.
+          </p>
+        </section>
+      </ParticipantPage>
+    );
+  }
   const { data, error } = await db.rpc("finals_read", {
     p_event: DEFAULT_EVENT_ID,
     p_user: null,
     p_aal: "aal1",
     p_view: "gallery",
   });
-  if (error || !data) notFound();
+  if (error || !data) {
+    return (
+      <ParticipantPage
+        user={null}
+        event={APPROVED_EVENT_DEFAULTS}
+        eyebrow="Competition results · Finals"
+        title="Finals results & finalist gallery"
+        description="Approved competition awards and team-consented public finalist demos. Judge scorecards and private repositories remain confidential."
+      >
+        <section className={roundCard}>
+          <h2 className="text-lg font-semibold text-ross-navy">Results not yet published</h2>
+          <p className="mt-2 text-sm text-ink-muted">
+            Official awards and consented finalist demos will appear here once organizers publish them after live finals.
+          </p>
+        </section>
+      </ParticipantPage>
+    );
+  }
 
   const published = data as PublicFinalsGallery;
   const mainAwards = published.awards.filter((award) => award.category === "main");
