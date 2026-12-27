@@ -306,10 +306,12 @@ create unique index idx_team_invitations_pending_unique
   where status = 'pending';
 
 -- 12. Append-only audit log for high-value actions
+-- Retain event_id and actor_user_id as immutable UUIDs without ON DELETE SET NULL FKs
+-- so append-only immutability never blocks account or event deletion/retention workflows.
 create table public.audit_events (
   id uuid primary key default gen_random_uuid(),
-  event_id uuid references public.events(id) on delete set null,
-  actor_user_id uuid references public.profiles(id) on delete set null,
+  event_id uuid,
+  actor_user_id uuid,
   action text not null,
   target_type text not null,
   target_id uuid,
