@@ -61,6 +61,7 @@ Documented in `.env.example` (never commit real secrets):
    - `supabase/migrations/202612270003_public_content_faqs.sql`
    - `supabase/migrations/202612270040_organizer_dashboard.sql`
    - `supabase/migrations/202612270041_profile_experience.sql`
+   - `supabase/migrations/202612280001_team_registration.sql`
 3. For **local/staging development only**, optionally load `supabase/seed.sql` (synthetic data only; never run in production).
 4. Configure **Supabase Auth** to match `supabase/config.toml`:
    - Passwordless 6-digit email OTP (`otp_length = 6`, `otp_expiry = 600` seconds, `max_frequency = 60s`).
@@ -115,6 +116,8 @@ changes, including deadline and sponsor edits, are recorded in the audit log.
 - **Public content & feature-flag tests** (`src/__tests__/event-defaults.test.ts`): R1+ flags off by default, approved milestones/sponsors only, no unapproved title sponsor.
 - **Schema & RLS static checks** (`src/__tests__/migrations-rls.test.ts`): every table has `ENABLE` + `FORCE ROW LEVEL SECURITY`, `aal2` MFA check present, capacity/uniqueness/append-only triggers present, `supabase/config.toml` OTP/SMTP/MFA settings verified.
 - **Organizer authorization tests** (`src/__tests__/organizer-db.test.ts`, `src/__tests__/organizer-app.test.ts`): organizer `aal2` enforcement in the database functions (run against in-process PostgreSQL via PGlite), server actions, pages and export route; exceptions, audit entries, counts, filters and CSV contents.
+
+- **Team registration tests** (`src/__tests__/team-registration.test.ts`): applies the migrations to an embedded PostgreSQL 15 server and runs the P0.3 acceptance scenarios, including concurrent joins, against the real functions and RLS policies.
 
 ### Integration & E2E Plan (R1+ with Staging Supabase)
 - Run RLS integration tests against a live Supabase instance using independent synthetic JWTs (anonymous, student A, student B, captain, judge, organizer `aal1`, organizer `aal2`) to verify direct REST/PostgREST calls cannot bypass policies.
