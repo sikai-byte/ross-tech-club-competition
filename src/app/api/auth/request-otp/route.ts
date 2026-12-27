@@ -8,6 +8,7 @@ import {
 import { DEFAULT_EVENT_ID } from "@/lib/config/event-defaults";
 import { getFeatureFlags } from "@/lib/config/feature-flags";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createServiceRoleSupabaseClient } from "@/lib/supabase/admin";
 import type { JudgeInvitation } from "@/lib/domain/types";
 
 const requestOtpSchema = z.object({
@@ -75,9 +76,21 @@ export async function POST(request: Request) {
   }
 
   // Look up active organizer-issued judge invitation if non-UMich email.
+  // Uses server-only service-role client because judge_invitations RLS denies anon reads.
   let judgeInvitation: JudgeInvitation | null = null;
   if (!normalizedEmail.endsWith("@umich.edu")) {
-    const { data } = await supabase
+    const adminSupabase = createServiceRoleSupabaseClient();
+    if (!adminSupabase) {
+      return NextResponse.json(
+        {
+          error: "auth_not_configured",
+          message: "External judge invitation lookup is not configured in this environment.",
+        },
+        { status: 503 }
+      );
+    }
+
+    const { data } = await adminSupabase
       .from("judge_invitations")
       .select("id, event_id, email, status, expires_at")
       .eq("event_id", DEFAULT_EVENT_ID)
