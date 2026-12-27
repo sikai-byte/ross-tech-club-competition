@@ -17,10 +17,12 @@ export function OrganizerNav({
   kickoff = false,
   round1 = false,
   finals = false,
+  closeout = false,
 }: {
   kickoff?: boolean;
   round1?: boolean;
   finals?: boolean;
+  closeout?: boolean;
 }) {
   const pathname = usePathname();
   const entries = [
@@ -28,6 +30,7 @@ export function OrganizerNav({
     ...(kickoff ? [["/organizer/kickoff", "Kickoff"]] : []),
     ...(round1 ? [["/organizer/round1", "Round 1"]] : []),
     ...(finals ? [["/organizer/finals", "Finals"]] : []),
+    ...(closeout ? [["/organizer/closeout", "Closeout"]] : []),
   ];
 
   return (

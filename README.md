@@ -51,6 +51,7 @@ Documented in `.env.example` (never commit real secrets):
 | `NEXT_PUBLIC_FEATURE_RESOURCES` | Client & Server | Enables R2 kickoff operations and participant resources (default `false`) |
 | `NEXT_PUBLIC_FEATURE_ROUND1_SUBMISSIONS` | Client & Server | Enables R3 PDF white-paper submissions (default `false`) |
 | `NEXT_PUBLIC_FEATURE_FINALS` | Client & Server | Enables R4 finalist links & live finals scoring (default `false`) |
+| `NEXT_PUBLIC_FEATURE_CLOSEOUT` | Client & Server | Enables R5 closeout, sponsor handoff & showcase (default `false`) |
 
 ## Supabase & Resend Auth Setup (Human Setup Required Before R1)
 
@@ -170,6 +171,31 @@ off, Finals navigation, pages (`/finals/submissions`, `/judge/finals`, `/organiz
   tie-breaks, awards, and public gallery privacy against embedded PostgreSQL 15; `finals-app.test.ts`
   and `finals-ui.test.tsx` cover feature flags, URL validation without server-side fetching, CSV
   auditing/escaping, and UI controls.
+
+## Closeout and Sponsor Handoff (R5)
+
+Apply `supabase/migrations/202612280007_closeout.sql` after R4 in staging first. Deploy with the
+existing server-only `SUPABASE_SERVICE_ROLE_KEY`, set `NEXT_PUBLIC_FEATURE_CLOSEOUT=true`, and
+confirm `features.closeoutWorkflowEnabled` at `/api/health`. Leave the flag off in production
+until organizers approve the rollout. Disabling it hides closeout pages, navigation and APIs
+without changing saved decisions or undoing an archive.
+
+- Sign in with organizer MFA and open `/organizer/closeout`. Verify team consent, security
+  review, and the approved agreement scope before approving sponsor repository access. Record
+  access granted externally, if applicable. Public repo visibility is a separate approval.
+  The app does not grant or transfer repositories or disclose participant contact details.
+- Publish the recap and participant survey independently. `/showcase` displays only
+  consented, organizer-approved finalist or award-winning entries after publication. A public
+  repository link must match the URL approved separately on the handoff checklist.
+- Set a retention policy and target with university guidance. Purge private data using the
+  approved processes for the database, storage, and connected services; **Record PII purge**
+  is an audited attestation, not a delete action. Archive closes registration without
+  removing published closeout content. Both organizer exports are audited and omit student
+  contact data, private links, and free-text notes.
+- Record the deployment owner and handover notes. Create a draft for next year, then review
+  dates, agreements, roles, and active event configuration before publishing. The draft
+  uses the same shared degree-program rules and inherits the participant cap and waitlist
+  setting, with registration disabled and no student data, teams, submissions or scores copied.
 
 ## Preview Deployment Instructions (Vercel)
 

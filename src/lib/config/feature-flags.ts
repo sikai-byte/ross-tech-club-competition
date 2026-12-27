@@ -9,6 +9,8 @@ export interface FeatureFlags {
   round1SubmissionsEnabled: boolean;
   /** R4: Finalist repo/walkthrough links & live finals scoring (disabled in R0) */
   finalsWorkflowEnabled: boolean;
+  /** R5: Closeout, approved showcase, and sponsor handoff (disabled in R0) */
+  closeoutWorkflowEnabled: boolean;
 }
 
 function parseBoolFlag(value: string | undefined, fallback = false): boolean {
@@ -28,5 +30,6 @@ export function getFeatureFlags(env: Record<string, string | undefined> = proces
     participantResourcesEnabled: parseBoolFlag(env.NEXT_PUBLIC_FEATURE_RESOURCES, false),
     round1SubmissionsEnabled: parseBoolFlag(env.NEXT_PUBLIC_FEATURE_ROUND1_SUBMISSIONS, false),
     finalsWorkflowEnabled: parseBoolFlag(env.NEXT_PUBLIC_FEATURE_FINALS, false),
+    closeoutWorkflowEnabled: parseBoolFlag(env.NEXT_PUBLIC_FEATURE_CLOSEOUT, false),
   };
 }

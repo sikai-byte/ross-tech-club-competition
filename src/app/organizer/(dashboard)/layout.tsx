@@ -23,6 +23,7 @@ export default async function OrganizerLayout({ children }: { children: React.Re
             kickoff={flags.participantResourcesEnabled}
             round1={flags.round1SubmissionsEnabled}
             finals={flags.finalsWorkflowEnabled}
+            closeout={flags.closeoutWorkflowEnabled}
           />
         </div>
       </header>

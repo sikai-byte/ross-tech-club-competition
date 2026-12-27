@@ -17,6 +17,7 @@ describe("Public Event Defaults & Feature Flags (R0 Guardrails)", () => {
       participantResourcesEnabled: false,
       round1SubmissionsEnabled: false,
       finalsWorkflowEnabled: false,
+      closeoutWorkflowEnabled: false,
     });
   });
 

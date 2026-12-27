@@ -81,6 +81,9 @@ export function SiteHeader({ features, signedIn, canEditContent, fullBleed }: Si
           {features.finalsWorkflowEnabled && (
             <Link href="/finals/gallery" onClick={() => setMenuOpen(false)} className={navLink}>Finals</Link>
           )}
+          {features.closeoutWorkflowEnabled && (
+            <Link href="/showcase" onClick={() => setMenuOpen(false)} className={navLink}>Showcase</Link>
+          )}
           {signedIn && (
             <>
               <Link href="/profile" onClick={() => setMenuOpen(false)} className={navLink}>

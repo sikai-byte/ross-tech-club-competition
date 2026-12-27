@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { ParticipantPage } from "@/components/participant-page";
 import { ParticipantNav } from "@/components/teams/ui";
 import { getAuthenticatedContext } from "@/lib/auth/session";
+import { closeoutEnabled, loadPublicCloseout } from "@/lib/closeout/server";
 import { APPROVED_EVENT_DEFAULTS } from "@/lib/config/event-defaults";
 import { getFeatureFlags } from "@/lib/config/feature-flags";
 import { getPublicEventContent } from "@/lib/content/public-content";
@@ -32,6 +33,8 @@ export default async function DashboardPage() {
     getPublicEventContent().then((content) => content?.event ?? null).catch(() => APPROVED_EVENT_DEFAULTS),
   ]);
   const participant = ctx.roles.includes("participant");
+  const showCloseout = participant && closeoutEnabled();
+  const closeout = showCloseout ? await loadPublicCloseout() : null;
   let outcome: ParticipantRound1["outcome"] = null;
   if (round1Enabled() && participant) {
     const access = await round1Access("participant");
@@ -62,6 +65,14 @@ export default async function DashboardPage() {
       {finalsEnabled() && ctx.roles.includes("judge") && <p className="mb-5">
         <Link href="/judge/finals" className={link}>Open finals judge scorecards</Link>
       </p>}
+      {showCloseout && <section className={`mb-5 ${card}`}>
+        <h2 className={title}>Competition closeout</h2>
+        <div className="flex flex-wrap gap-4 text-sm">
+          <Link href="/showcase" className={link}>View consented showcase</Link>
+          {closeout?.survey_url && <a href={closeout.survey_url} className={link}
+            target="_blank" rel="noopener noreferrer">Take the participant survey</a>}
+        </div>
+      </section>}
       <section className="mb-5 rounded-xl border-l-4 border-ross-maize bg-ross-navy p-5 text-white sm:p-6">
         <h2 className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-ross-maize">Next action</h2>
         <p className="text-lg font-semibold">{nextAction}</p>
