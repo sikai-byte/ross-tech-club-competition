@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { StatusCard } from "@/components/teams/ui";
+import { DirectoryView } from "@/components/teams/directory-view";
+import { ParticipantNav, StatusCard } from "@/components/teams/ui";
 import { getParticipantStatus } from "@/lib/teams/status";
 import type { MyTeam, TeamMember, TeamWorkspace } from "@/lib/teams/types";
 
@@ -70,5 +71,60 @@ describe("Participant status messaging (PRD P0.3)", () => {
 
     render(<StatusCard workspace={workspace(null, { ...registration, full: true, waitlist: true })} />);
     expect(screen.getByText(/join the waitlist/)).toBeTruthy();
+  });
+});
+
+describe("Discovery with registration disabled", () => {
+  it("omits the My team link", () => {
+    render(<ParticipantNav myTeam={false} directory />);
+    expect(screen.queryByText("My team")).toBeNull();
+    expect(screen.getByText("Find teammates")).toBeTruthy();
+  });
+
+  it.each([
+    ["Invite to team", workspace(team())],
+    ["Request to join", workspace(null)],
+  ])("hides %s", (control, input) => {
+    const view = (teamActions: boolean) => (
+      <DirectoryView
+        workspace={{
+          ...input,
+          listing: {
+            optedIn: false,
+            showBio: false,
+            showSkills: false,
+            availability: null,
+            profileComplete: true,
+          },
+        }}
+        directory={{
+          teams: [
+            {
+              teamId: "other",
+              name: "Other",
+              description: null,
+              rolesSought: null,
+              openSeats: 1,
+              requested: false,
+            },
+          ],
+          students: [
+            {
+              userId: "s",
+              name: "Listed",
+              program: "mba",
+              bio: null,
+              skills: [],
+              availability: null,
+            },
+          ],
+        }}
+        teamActions={teamActions}
+      />
+    );
+    const { rerender } = render(view(true));
+    expect(screen.getByRole("button", { name: control })).toBeTruthy();
+    rerender(view(false));
+    expect(screen.queryByRole("button", { name: control })).toBeNull();
   });
 });

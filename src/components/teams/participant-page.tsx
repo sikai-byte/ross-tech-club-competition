@@ -33,7 +33,10 @@ export function ParticipantPage({
       <SiteHeader features={features} />
       <main id="main-content" className="flex-1 bg-surface-muted px-4 py-8 sm:px-6">
         <div className="mx-auto max-w-3xl space-y-5">
-          <ParticipantNav directory={features.teamDiscoveryEnabled} />
+          <ParticipantNav
+            myTeam={features.registrationEnabled}
+            directory={features.teamDiscoveryEnabled}
+          />
           <h1 className="text-2xl font-bold text-ross-navy">{title}</h1>
           {children}
         </div>

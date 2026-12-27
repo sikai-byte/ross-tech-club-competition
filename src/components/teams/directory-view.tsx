@@ -13,17 +13,20 @@ import type { TeamDirectory, TeamWorkspace } from "@/lib/teams/types";
 export function DirectoryView({
   workspace,
   directory,
+  teamActions,
 }: {
   workspace: TeamWorkspace;
   directory: TeamDirectory;
+  teamActions: boolean;
 }) {
   const { listing, team, registration } = workspace;
   const canInvite =
+    teamActions &&
     team?.isCaptain === true &&
     team.status === "forming" &&
     team.members.length < 4 &&
     !registration.closed;
-  const canRequest = !team && !registration.closed;
+  const canRequest = teamActions && !team && !registration.closed;
 
   return (
     <div className="space-y-5">

@@ -5,6 +5,7 @@ import {
   UnavailableNotice,
 } from "@/components/teams/participant-page";
 import { DEFAULT_EVENT_ID } from "@/lib/config/event-defaults";
+import { getFeatureFlags } from "@/lib/config/feature-flags";
 import type { TeamDirectory } from "@/lib/teams/types";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +17,11 @@ export default async function FindTeammatesPage() {
   return (
     <ParticipantPage title="Find teammates">
       {workspace && data ? (
-        <DirectoryView workspace={workspace} directory={data as TeamDirectory} />
+        <DirectoryView
+          workspace={workspace}
+          directory={data as TeamDirectory}
+          teamActions={getFeatureFlags().registrationEnabled}
+        />
       ) : (
         <UnavailableNotice />
       )}

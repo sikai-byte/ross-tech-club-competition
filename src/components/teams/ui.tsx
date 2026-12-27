@@ -20,15 +20,17 @@ export function Card({ title, children }: { title: string; children: React.React
   );
 }
 
-export function ParticipantNav({ directory }: { directory: boolean }) {
+export function ParticipantNav({ myTeam, directory }: { myTeam: boolean; directory: boolean }) {
   return (
     <nav aria-label="Participant" className="flex gap-4 text-sm font-semibold text-ross-navy">
       <Link href="/dashboard" className="underline-offset-4 hover:underline">
         Dashboard
       </Link>
-      <Link href="/team" className="underline-offset-4 hover:underline">
-        My team
-      </Link>
+      {myTeam && (
+        <Link href="/team" className="underline-offset-4 hover:underline">
+          My team
+        </Link>
+      )}
       {directory && (
         <Link href="/find-teammates" className="underline-offset-4 hover:underline">
           Find teammates
