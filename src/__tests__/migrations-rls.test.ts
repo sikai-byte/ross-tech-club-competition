@@ -13,8 +13,33 @@ const rlsSql = readFileSync(
 );
 const configToml = readFileSync(path.join(rootDir, "supabase/config.toml"), "utf8");
 const seedSql = readFileSync(path.join(rootDir, "supabase/seed.sql"), "utf8");
+const contentSql = readFileSync(
+  path.join(rootDir, "supabase/migrations/202612270003_public_content_faqs.sql"),
+  "utf8"
+);
 
 describe("Supabase Migrations, RLS Policies, and Auth Config", () => {
+  it("only exposes approved FAQs of published events and restricts drafts to MFA organizers", () => {
+    for (const table of ["faq_items", "event_content_drafts"]) {
+      expect(contentSql).toContain(`alter table public.${table} enable row level security;`);
+      expect(contentSql).toContain(`alter table public.${table} force row level security;`);
+      expect(contentSql).toMatch(new RegExp(`on public\\.${table} for all to authenticated\\s+using \\(public\\.is_mfa_organizer\\(event_id\\)\\)\\s+with check \\(public\\.is_mfa_organizer\\(event_id\\)\\)`));
+    }
+    expect(contentSql).toMatch(/on public\.faq_items for select to anon, authenticated\s+using \(\s+publication_status = 'approved'\s+and exists \(/);
+    expect(contentSql).toContain("where e.id = faq_items.event_id and e.status = 'published'");
+    expect(contentSql).not.toMatch(/on public\.event_content_drafts for select/);
+  });
+
+  it("applies announcement timestamps and append-only auditing inside content mutations", () => {
+    expect(contentSql).toContain("old.publication_status <> 'approved'");
+    expect(contentSql).toContain("new.published_at := now()");
+    expect(contentSql).toContain("insert into public.audit_events");
+    expect(contentSql).toContain("actor uuid := auth.uid()");
+    for (const table of ["events", "event_content_drafts", "milestones", "sponsors", "faq_items", "announcements"]) {
+      expect(contentSql).toMatch(new RegExp(`on public\\.${table} for each row execute function public\\.audit_content_change\\(\\)`));
+    }
+  });
+
   it("enables and forces deny-by-default RLS on every public table", () => {
     const createdTables = [...schemaSql.matchAll(/create table public\.([a-z0-9_]+)/gi)].map(
       (match) => match[1]

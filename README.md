@@ -22,6 +22,9 @@ npm run dev
 ```
 Open `http://localhost:3000`. The public landing page renders without Supabase credentials configured, using approved static defaults.
 
+To inspect the editor with read-only sample content, run `DEV_PREVIEW_ORGANIZER=true npm run dev`
+and open `http://localhost:3000/organizer/content`. The preview is unavailable in production and does not enable API writes.
+
 ### Quality Checks
 ```bash
 npm run lint
@@ -53,6 +56,7 @@ Documented in `.env.example` (never commit real secrets):
 2. Apply migrations in order:
    - `supabase/migrations/202612270001_initial_schema.sql`
    - `supabase/migrations/202612270002_rls_policies.sql`
+   - `supabase/migrations/202612270003_public_content_faqs.sql`
 3. For **local/staging development only**, optionally load `supabase/seed.sql` (synthetic data only; never run in production).
 4. Configure **Supabase Auth** to match `supabase/config.toml`:
    - Passwordless 6-digit email OTP (`otp_length = 6`, `otp_expiry = 600` seconds, `max_frequency = 60s`).
@@ -60,6 +64,17 @@ Documented in `.env.example` (never commit real secrets):
    - Enable **TOTP Authenticator-App MFA** (`auth.mfa.totp`) for all organizer accounts.
    - Disable anonymous sign-ins and password-based auth in the UI.
 5. Provision initial organizer accounts explicitly in `role_assignments` and require TOTP enrollment before granting admin access.
+
+### Publishing event content
+
+With Supabase configured, the public site reads the published event and its approved entries from
+the database. Sign in with an organizer account at MFA assurance level `aal2`, then open
+`/organizer/content`. Save a draft of event copy and registration settings to leave live values
+unchanged, or publish to apply it. Registration settings include the ET window, participant cap,
+and waitlist. For milestones, sponsors, FAQs and announcements, **Publish** makes the
+entry eligible for display; **Save draft** or **Archive** hides it. Only public-audience
+announcements appear on the public site. Add official MaizePages URLs once confirmed. Publishing
+changes, including deadline and sponsor edits, are recorded in the audit log.
 
 ## Preview Deployment Instructions (Vercel)
 

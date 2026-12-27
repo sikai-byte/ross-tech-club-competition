@@ -1,34 +1,35 @@
+import { notFound } from "next/navigation";
 import { LandingSections } from "@/components/landing-sections";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import {
-  APPROVED_EVENT_DEFAULTS,
-  APPROVED_FAQ_DEFAULTS,
-  APPROVED_MILESTONES_DEFAULTS,
-  APPROVED_SPONSORS_DEFAULTS,
-  filterApprovedMilestones,
-  filterApprovedSponsors,
-} from "@/lib/config/event-defaults";
+import { getAuthenticatedContext } from "@/lib/auth/session";
 import { getFeatureFlags } from "@/lib/config/feature-flags";
+import { getPublicEventContent, getPublicRegistrationStatus } from "@/lib/content/public-content";
 
-export default function HomePage() {
+export const dynamic = "force-dynamic";
+
+export default async function HomePage() {
+  const [content, auth] = await Promise.all([getPublicEventContent(), getAuthenticatedContext()]);
+  if (!content) notFound();
+
   const features = getFeatureFlags();
-  const approvedMilestones = filterApprovedMilestones(APPROVED_MILESTONES_DEFAULTS);
-  const approvedSponsors = filterApprovedSponsors(APPROVED_SPONSORS_DEFAULTS);
+  const registrationStatus = getPublicRegistrationStatus(content.event, features.registrationEnabled);
 
   return (
     <div className="flex min-h-screen flex-col">
-      <SiteHeader features={features} />
+      <SiteHeader
+        features={{ ...features, registrationEnabled: registrationStatus === "open" }}
+        signedIn={Boolean(auth)}
+        canEditContent={auth?.mfaLevel === "aal2" && auth.roles.includes("organizer")}
+      />
       <div className="flex-1">
         <LandingSections
-          event={APPROVED_EVENT_DEFAULTS}
-          milestones={approvedMilestones}
-          sponsors={approvedSponsors}
-          faqs={APPROVED_FAQ_DEFAULTS}
-          features={features}
+          {...content}
+          registrationStatus={registrationStatus}
+          signedIn={Boolean(auth)}
         />
       </div>
-      <SiteFooter contactEmails={APPROVED_EVENT_DEFAULTS.contactEmails} />
+      <SiteFooter contactEmails={content.event.contactEmails} maizepagesUrl={content.event.maizepagesUrl} />
     </div>
   );
 }

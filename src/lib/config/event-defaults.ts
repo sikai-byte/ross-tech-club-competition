@@ -1,10 +1,6 @@
-import type { CompetitionEvent, EventMilestone, EventSponsor } from "@/lib/domain/types";
-
-export interface FaqItem {
-  id: string;
-  question: string;
-  answer: string;
-}
+import type {
+  CompetitionEvent, EventAnnouncement, EventFaqItem, EventMilestone, EventSponsor,
+} from "@/lib/domain/types";
 
 export const DEFAULT_EVENT_ID = "20270000-0000-4000-8000-000000000001";
 
@@ -89,38 +85,67 @@ export const APPROVED_SPONSORS_DEFAULTS: EventSponsor[] = [
   },
 ];
 
-export const APPROVED_FAQ_DEFAULTS: FaqItem[] = [
+export const APPROVED_FAQ_DEFAULTS: EventFaqItem[] = [
   {
     id: "faq-coding",
+    eventId: DEFAULT_EVENT_ID,
+    sortOrder: 10,
+    publicationStatus: "approved",
     question: "Do I need a coding background to participate?",
     answer:
       "No coding background is required. Competing teams use AI coding agents (including Devin) to turn product strategy and specifications into working software.",
   },
   {
     id: "faq-team-size",
+    eventId: DEFAULT_EVENT_ID,
+    sortOrder: 20,
+    publicationStatus: "approved",
     question: "What are the team size and eligibility rules?",
     answer:
       "Teams must have four members. The competition is designed for Ross MBA and one-year master's students. If a team includes one-year master's students, at least two members must be MBAs. Degree program eligibility is verified during onboarding and organizer review.",
   },
   {
     id: "faq-rounds",
+    eventId: DEFAULT_EVENT_ID,
+    sortOrder: 30,
+    publicationStatus: "approved",
     question: "How does the two-round format work?",
     answer:
       "In Round 1, registered teams submit an anonymized written product proposal. Selected finalists advance to Round 2 to build and demonstrate a live working software prototype at Ross.",
   },
   {
     id: "faq-auth",
+    eventId: DEFAULT_EVENT_ID,
+    sortOrder: 40,
+    publicationStatus: "approved",
     question: "How do I sign in? Is this University of Michigan SSO?",
     answer:
       "This is a Ross Tech Club-operated platform, not an official University of Michigan information system. Students sign in with a verified @umich.edu email using a six-digit one-time verification code.",
   },
   {
     id: "faq-maizepages",
+    eventId: DEFAULT_EVENT_ID,
+    sortOrder: 50,
+    publicationStatus: "approved",
     question: "Does RSVPing on MaizePages register my team for the competition?",
     answer:
       "No. MaizePages is the official RSVP channel for the info session, kickoff, and finals events. Team registration happens separately on this platform once registration opens.",
   },
 ];
+
+export const APPROVED_ANNOUNCEMENTS_DEFAULTS: EventAnnouncement[] = [];
+
+export function filterApprovedFaqs(faqs: EventFaqItem[]): EventFaqItem[] {
+  return faqs
+    .filter((item) => item.publicationStatus === "approved")
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+export function filterApprovedPublicAnnouncements(announcements: EventAnnouncement[]): EventAnnouncement[] {
+  return announcements
+    .filter((item) => item.publicationStatus === "approved" && item.audience === "public")
+    .sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? ""));
+}
 
 export function filterApprovedMilestones(milestones: EventMilestone[]): EventMilestone[] {
   return milestones

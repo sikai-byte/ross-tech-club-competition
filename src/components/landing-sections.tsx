@@ -8,16 +8,13 @@ import {
   Trophy,
   Users,
 } from "lucide-react";
-import type { CompetitionEvent, EventMilestone, EventSponsor } from "@/lib/domain/types";
-import type { FaqItem } from "@/lib/config/event-defaults";
-import type { FeatureFlags } from "@/lib/config/feature-flags";
+import type { EventContent, getPublicRegistrationStatus } from "@/lib/content/public-content";
+import { isLogoSource, isWebUrl } from "@/lib/content/links";
+import { sponsorTierLabels } from "@/lib/content/labels";
 
-interface LandingSectionsProps {
-  event: CompetitionEvent;
-  milestones: EventMilestone[];
-  sponsors: EventSponsor[];
-  faqs: FaqItem[];
-  features: FeatureFlags;
+interface LandingSectionsProps extends EventContent {
+  registrationStatus: ReturnType<typeof getPublicRegistrationStatus>;
+  signedIn: boolean;
 }
 
 export function LandingSections({
@@ -25,8 +22,12 @@ export function LandingSections({
   milestones,
   sponsors,
   faqs,
-  features,
+  announcements,
+  registrationStatus,
+  signedIn,
 }: LandingSectionsProps) {
+  const registrationEnabled = registrationStatus === "open";
+
   return (
     <main id="main-content">
       {/* Hero — Serial Position (essentials first) & Von Restorff (one dominant CTA) */}
@@ -39,9 +40,9 @@ export function LandingSections({
                 <span aria-hidden="true">·</span>
                 <span>Ross School of Business</span>
               </span>
-              {!features.registrationEnabled && (
+              {!signedIn && !registrationEnabled && (
                 <span className="inline-flex items-center rounded-full border border-white/15 bg-white/5 px-3 py-1 text-slate-200">
-                  Registration opens soon
+                  {registrationStatus === "closed" ? "Registration closed" : "Registration opens soon"}
                 </span>
               )}
             </div>
@@ -59,48 +60,43 @@ export function LandingSections({
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-3">
-              {features.registrationEnabled ? (
-                <>
-                  <Link
-                    href="/auth/sign-in"
-                    className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-md bg-ross-maize px-6 text-sm font-bold text-ross-navy transition-colors hover:bg-amber-300"
-                  >
-                    <span>Register for the competition</span>
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </Link>
-                  <a
-                    href="#timeline"
-                    className="inline-flex min-h-[48px] items-center justify-center rounded-md border border-white/25 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/10"
-                  >
-                    View confirmed dates
-                  </a>
-                </>
-              ) : event.maizepagesUrl ? (
-                <>
-                  <a
-                    href={event.maizepagesUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-md bg-ross-maize px-6 text-sm font-bold text-ross-navy transition-colors hover:bg-amber-300"
-                  >
-                    <span>RSVP on MaizePages</span>
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </a>
-                  <a
-                    href="#timeline"
-                    className="inline-flex min-h-[48px] items-center justify-center rounded-md border border-white/25 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/10"
-                  >
-                    View confirmed dates
-                  </a>
-                </>
+              {(signedIn || registrationEnabled) && (
+                <Link
+                  href={signedIn ? "/dashboard" : "/auth/sign-in"}
+                  className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-md bg-ross-maize px-6 text-sm font-bold text-ross-navy transition-colors hover:bg-amber-300"
+                >
+                  <span>{signedIn ? "Go to my dashboard" : "Register for the competition"}</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              )}
+              {event.maizepagesUrl && isWebUrl(event.maizepagesUrl) ? (
+                <a
+                  href={event.maizepagesUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`inline-flex min-h-[48px] items-center justify-center rounded-md px-5 text-sm font-semibold transition-colors ${signedIn || registrationEnabled
+                    ? "border border-white/25 text-white hover:bg-white/10"
+                    : "bg-ross-maize text-ross-navy hover:bg-amber-300"}`}
+                >
+                  Info session on MaizePages
+                </a>
               ) : (
                 <a
                   href="#timeline"
-                  className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-md bg-ross-maize px-6 text-sm font-bold text-ross-navy transition-colors hover:bg-amber-300"
+                  className={`inline-flex min-h-[48px] items-center justify-center rounded-md px-5 text-sm font-semibold transition-colors ${signedIn || registrationEnabled
+                    ? "border border-white/25 text-white hover:bg-white/10"
+                    : "bg-ross-maize text-ross-navy hover:bg-amber-300"}`}
                 >
-                  <span>View confirmed dates</span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  View confirmed dates
                 </a>
+              )}
+              {signedIn && (
+                <Link
+                  href="/dashboard"
+                  className="inline-flex min-h-[48px] items-center justify-center rounded-md border border-white/25 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/10"
+                >
+                  Find teammates
+                </Link>
               )}
             </div>
 
@@ -143,8 +139,7 @@ export function LandingSections({
               <div>
                 <p className="font-display text-sm font-bold text-ross-navy">{event.prizeCopy}</p>
                 <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-                  Final prize breakdown will be published once confirmed by the organizing
-                  committee.
+                  Competition prizes
                 </p>
               </div>
             </div>
@@ -152,8 +147,22 @@ export function LandingSections({
         </div>
       </section>
 
+      {announcements.length > 0 && (
+        <section aria-labelledby="public-updates" className="mx-auto max-w-6xl px-4 pt-14 sm:px-6 lg:px-8">
+          <h2 id="public-updates" className="text-2xl font-bold tracking-tight text-ross-navy">Public updates</h2>
+          <div className="mt-5 grid gap-4 md:grid-cols-2">
+            {announcements.map((announcement) => (
+              <article key={announcement.id} className="min-w-0 rounded-lg border border-surface-border border-l-4 border-l-ross-maize p-5 shadow-card">
+                <h3 className="break-words font-bold text-ross-navy">{announcement.title}</h3>
+                <p className="mt-2 whitespace-pre-line break-words text-sm leading-relaxed text-ink-muted">{announcement.body}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* How it works — Miller's Law (3 clear chunks) & Goal-Gradient progression */}
-      <section id="overview" className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-16 lg:px-8">
+      <section id="overview" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-14 sm:px-6 sm:py-16 lg:px-8">
         <div className="max-w-2xl">
           <p className="text-xs font-bold uppercase tracking-wider text-ross-maize-dark">
             How It Works
@@ -205,83 +214,89 @@ export function LandingSections({
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-ink-muted">
               Selected finalists build a working AI-powered prototype and present a live demo to
-              judges at Ross on February 19, 2027.
+              judges at Ross.
             </p>
           </li>
         </ol>
       </section>
 
-      {/* Confirmed Technology Support */}
-      <section className="border-y border-surface-border bg-surface-muted">
-        <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
-          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-ross-maize-dark">
-                Confirmed Technology Support
+      {/* Confirmed Sponsors & Partners */}
+      {sponsors.length > 0 && (
+        <section className="border-y border-surface-border bg-surface-muted">
+          <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-ross-maize-dark">
+                  Confirmed Sponsors &amp; Partners
+                </p>
+                <h2 className="mt-1.5 font-display text-2xl font-bold tracking-tight text-ross-navy">
+                  Supporting the next generation of product builders
+                </h2>
+              </div>
+              <p className="text-xs text-ink-muted">
+                Additional sponsor announcements will appear here once finalized.
               </p>
-              <h2 className="mt-1.5 font-display text-2xl font-bold tracking-tight text-ross-navy">
-                Built with Devin, powered by Cognition
-              </h2>
             </div>
-            <p className="text-xs text-ink-muted">
-              Additional sponsor announcements will appear here once finalized.
-            </p>
-          </div>
 
-          <div className="mt-7 grid gap-5 md:grid-cols-2">
-            {sponsors.map((sponsor) => (
-              <div
-                key={sponsor.id}
-                className="rounded-xl border border-surface-border bg-white p-6 shadow-card"
-              >
-                <div className="flex items-center justify-between gap-4">
-                  <h3 className="font-display text-lg font-bold text-ross-navy">{sponsor.name}</h3>
-                  <span className="rounded-full bg-ross-maize-tint px-3 py-1 text-xs font-semibold text-ross-navy">
-                    Technology Partner
-                  </span>
+            <div className="mt-7 grid gap-5 md:grid-cols-2">
+              {sponsors.map((sponsor) => (
+                <div
+                  key={sponsor.id}
+                  className="rounded-xl border border-surface-border bg-white p-6 shadow-card"
+                >
+                  {sponsor.logoAssetPath && isLogoSource(sponsor.logoAssetPath) && (
+                    // eslint-disable-next-line @next/next/no-img-element -- Organizers can supply logos from any HTTP(S) host.
+                    <img src={sponsor.logoAssetPath} alt="" loading="lazy" referrerPolicy="no-referrer" className="mb-4 h-12 max-w-full object-contain" />
+                  )}
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <h3 className="font-display text-lg font-bold text-ross-navy">{sponsor.name}</h3>
+                    <span className="rounded-full bg-ross-maize-tint px-3 py-1 text-xs font-semibold text-ross-navy">
+                      {sponsorTierLabels[sponsor.tier]}
+                    </span>
+                  </div>
+                  <p className="mt-3 text-sm leading-relaxed text-ink-muted">
+                    {sponsor.recognitionCopy}
+                  </p>
+                  {sponsor.websiteUrl && isWebUrl(sponsor.websiteUrl) && (
+                    <a
+                      href={sponsor.websiteUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-4 inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-ross-navy underline decoration-ross-maize decoration-2 underline-offset-4 hover:text-ross-navy-soft"
+                    >
+                      <span>Visit {sponsor.name} website</span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  )}
+                </div>
+              ))}
+
+              <div className="rounded-xl border border-surface-border/80 bg-white/80 p-6">
+                <div className="flex items-center gap-2 text-ross-navy">
+                  <ShieldCheck className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  <h3 className="font-display text-base font-bold">
+                    Proof by Example (&ldquo;Team Zero&rdquo;)
+                  </h3>
                 </div>
                 <p className="mt-3 text-sm leading-relaxed text-ink-muted">
-                  {sponsor.recognitionCopy}
+                  This competition portal itself is built by the Ross Tech Club organizing committee
+                  using Devin—demonstrating how business students can direct AI software engineers to
+                  ship real products.
                 </p>
-                {sponsor.websiteUrl && (
-                  <a
-                    href={sponsor.websiteUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-4 inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-ross-navy underline decoration-ross-maize decoration-2 underline-offset-4 hover:text-ross-navy-soft"
-                  >
-                    <span>Learn about Cognition &amp; Devin</span>
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </a>
-                )}
               </div>
-            ))}
-
-            <div className="rounded-xl border border-surface-border/80 bg-white/80 p-6">
-              <div className="flex items-center gap-2 text-ross-navy">
-                <ShieldCheck className="h-5 w-5 shrink-0" aria-hidden="true" />
-                <h3 className="font-display text-base font-bold">
-                  Proof by Example (&ldquo;Team Zero&rdquo;)
-                </h3>
-              </div>
-              <p className="mt-3 text-sm leading-relaxed text-ink-muted">
-                This competition portal itself is built by the Ross Tech Club organizing committee
-                using Devin—demonstrating how business students can direct AI software engineers to
-                ship real products.
-              </p>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* Confirmed Timeline */}
-      <section id="timeline" className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-16 lg:px-8">
+      <section id="timeline" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-14 sm:px-6 sm:py-16 lg:px-8">
         <div className="max-w-2xl">
           <p className="text-xs font-bold uppercase tracking-wider text-ross-maize-dark">
             Confirmed Milestones
           </p>
           <h2 className="mt-1.5 font-display text-2xl font-bold tracking-tight text-ross-navy sm:text-3xl">
-            Winter A 2027 Schedule
+            {event.termLabel} Schedule
           </h2>
           <p className="mt-2 text-sm text-ink-muted">
             All times in Eastern Time (Ann Arbor · America/Detroit). Additional submission deadlines
@@ -289,34 +304,43 @@ export function LandingSections({
           </p>
         </div>
 
-        <ol className="mt-7 divide-y divide-surface-border rounded-xl border border-surface-border bg-white shadow-card">
-          {milestones.map((milestone) => (
-            <li
-              key={milestone.id}
-              className="flex flex-col gap-2.5 p-5 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="flex items-start gap-3">
-                <Calendar
-                  className="mt-0.5 h-5 w-5 shrink-0 text-ross-navy"
-                  aria-hidden="true"
-                />
-                <div>
-                  <h3 className="font-display text-base font-bold text-ross-navy">
-                    {milestone.title}
-                  </h3>
-                  {milestone.location && (
-                    <p className="mt-0.5 text-sm text-ink-muted">{milestone.location}</p>
-                  )}
+        {milestones.length === 0 ? (
+          <p className="mt-6 text-sm text-ink-muted">No published milestones yet.</p>
+        ) : (
+          <ol className="mt-7 divide-y divide-surface-border rounded-xl border border-surface-border bg-white shadow-card">
+            {milestones.map((milestone) => (
+              <li
+                key={milestone.id}
+                className="flex flex-col gap-2.5 p-5 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="flex items-start gap-3">
+                  <Calendar
+                    className="mt-0.5 h-5 w-5 shrink-0 text-ross-navy"
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <h3 className="font-display text-base font-bold text-ross-navy">
+                      {milestone.title}
+                    </h3>
+                    {milestone.location && (
+                      <p className="mt-0.5 text-sm text-ink-muted">{milestone.location}</p>
+                    )}
+                    {milestone.externalUrl && isWebUrl(milestone.externalUrl) && (
+                      <a href={milestone.externalUrl} className="mt-2 inline-block text-sm font-semibold text-ross-navy underline underline-offset-4">
+                        Event details: {milestone.title}
+                      </a>
+                    )}
+                  </div>
                 </div>
-              </div>
-              <div className="flex items-center pl-8 sm:pl-0">
-                <span className="rounded-md bg-surface-muted px-3 py-1.5 font-mono text-xs font-semibold tabular-nums text-ross-navy">
-                  {milestone.displayLabel}
-                </span>
-              </div>
-            </li>
-          ))}
-        </ol>
+                <div className="flex items-center pl-8 sm:pl-0">
+                  <span className="rounded-md bg-surface-muted px-3 py-1.5 font-mono text-xs font-semibold tabular-nums text-ross-navy">
+                    {milestone.displayLabel}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
 
         <div className="mt-4 flex items-start gap-2 text-xs text-ink-muted">
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-ross-navy" aria-hidden="true" />
@@ -328,7 +352,7 @@ export function LandingSections({
       </section>
 
       {/* FAQ — Fitts's Law (>=48px tap targets) */}
-      <section id="faq" className="border-t border-surface-border bg-surface-muted">
+      <section id="faq" className="scroll-mt-20 border-t border-surface-border bg-surface-muted">
         <div className="mx-auto max-w-4xl px-4 py-14 sm:px-6 sm:py-16 lg:px-8">
           <p className="text-xs font-bold uppercase tracking-wider text-ross-maize-dark">FAQ</p>
           <h2 className="mt-1.5 font-display text-2xl font-bold tracking-tight text-ross-navy sm:text-3xl">
@@ -336,6 +360,7 @@ export function LandingSections({
           </h2>
 
           <div className="mt-7 space-y-2.5">
+            {faqs.length === 0 && <p className="text-sm text-ink-muted">No published questions yet.</p>}
             {faqs.map((item) => (
               <details
                 key={item.id}
@@ -350,7 +375,7 @@ export function LandingSections({
                     +
                   </span>
                 </summary>
-                <p className="border-t border-surface-border/70 px-5 pb-4 pt-3 text-sm leading-relaxed text-ink-muted">
+                <p className="whitespace-pre-line border-t border-surface-border/70 px-5 pb-4 pt-3 text-sm leading-relaxed text-ink-muted">
                   {item.answer}
                 </p>
               </details>
@@ -364,23 +389,23 @@ export function LandingSections({
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-4 py-12 sm:flex-row sm:items-center sm:px-6 lg:px-8">
           <div className="max-w-xl">
             <h2 className="font-display text-xl font-bold tracking-tight text-ross-navy sm:text-2xl">
-              {features.registrationEnabled
+              {registrationEnabled
                 ? "Ready to build with your team?"
-                : "Get ready for Winter A 2027"}
+                : `Get ready for ${event.termLabel}`}
             </h2>
             <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
-              {features.registrationEnabled
+              {registrationEnabled
                 ? "Sign in with your @umich.edu email to declare your degree program and register your four-person team."
-                : "Join the virtual info session on Jan 15, 2027 and in-person kickoff on Jan 22 at Ross R1210. Team registration opens here once finalized."}
+                : "Check the schedule for confirmed events and registration updates."}
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-3">
-            {features.registrationEnabled ? (
+            {signedIn || registrationEnabled ? (
               <Link
-                href="/auth/sign-in"
+                href={signedIn ? "/dashboard" : "/auth/sign-in"}
                 className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-md bg-ross-navy px-5 text-sm font-semibold text-white transition-colors hover:bg-ross-navy-soft"
               >
-                <span>Register / Sign in</span>
+                <span>{signedIn ? "My dashboard" : "Register / Sign in"}</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             ) : (
