@@ -75,8 +75,9 @@ export async function POST(request: Request) {
     );
   }
 
-  // Look up active organizer-issued judge invitation if non-UMich email.
+  // Look up active organizer-issued judge invitation or existing active judge role for non-UMich email.
   // Uses server-only service-role client because judge_invitations RLS denies anon reads.
+  // Uses exact .eq() against citext email (never .ilike, which allows %/_ wildcard matching).
   let judgeInvitation: JudgeInvitation | null = null;
   if (!normalizedEmail.endsWith("@umich.edu")) {
     const adminSupabase = createServiceRoleSupabaseClient();
@@ -90,22 +91,50 @@ export async function POST(request: Request) {
       );
     }
 
-    const { data } = await adminSupabase
+    const { data: pendingInvite } = await adminSupabase
       .from("judge_invitations")
       .select("id, event_id, email, status, expires_at")
       .eq("event_id", DEFAULT_EVENT_ID)
-      .ilike("email", normalizedEmail)
+      .eq("email", normalizedEmail)
       .eq("status", "pending")
       .maybeSingle();
 
-    if (data) {
+    if (pendingInvite) {
       judgeInvitation = {
-        id: data.id,
-        eventId: data.event_id,
-        email: data.email,
-        status: data.status,
-        expiresAt: data.expires_at,
+        id: pendingInvite.id,
+        eventId: pendingInvite.event_id,
+        email: pendingInvite.email,
+        status: pendingInvite.status,
+        expiresAt: pendingInvite.expires_at,
       };
+    } else {
+      // Allow returning external judges who already accepted an invitation and still hold an active judge role.
+      const { data: existingProfile } = await adminSupabase
+        .from("profiles")
+        .select("id")
+        .eq("email", normalizedEmail)
+        .maybeSingle();
+
+      if (existingProfile) {
+        const { data: activeJudgeRole } = await adminSupabase
+          .from("role_assignments")
+          .select("id")
+          .eq("event_id", DEFAULT_EVENT_ID)
+          .eq("user_id", existingProfile.id)
+          .eq("role", "judge")
+          .is("revoked_at", null)
+          .maybeSingle();
+
+        if (activeJudgeRole) {
+          judgeInvitation = {
+            id: activeJudgeRole.id,
+            eventId: DEFAULT_EVENT_ID,
+            email: normalizedEmail,
+            status: "accepted",
+            expiresAt: new Date(now.getTime() + 3600 * 1000).toISOString(),
+          };
+        }
+      }
     }
   }
 
@@ -122,8 +151,12 @@ export async function POST(request: Request) {
       decision.code === "invitation_expired" ||
       decision.code === "invitation_revoked"
     ) {
-      // Return a uniform response without sending an OTP so callers cannot enumerate
-      // whether an external email address has an organizer-issued judge invitation.
+      // Record cooldown identically to sent requests so repeat calls cannot distinguish
+      // invited external judges from uninvited addresses via 429 vs 200 timing/status.
+      const history = otpRequestLog.get(normalizedEmail) ?? [];
+      history.push(now.getTime());
+      otpRequestLog.set(normalizedEmail, history);
+
       return NextResponse.json({
         sent: true,
         message: "If this address is eligible, a 6-digit verification code has been sent.",
