@@ -9,6 +9,13 @@ import type { UserProfile } from "@/lib/domain/types";
 const fieldClass = "mt-1.5 block w-full rounded-md border border-surface-border bg-white px-3 py-2.5 text-sm text-ink";
 const labelClass = "block text-sm font-semibold text-ross-navy";
 
+const rossMasters = [
+  "Master of Management (MM)",
+  "Master of Accounting (MAcc)",
+  "Master of Supply Chain Management (MSCM)",
+  "Master of Business Analytics (MBAn)",
+];
+
 function parseTags(value: FormDataEntryValue | null) {
   return String(value ?? "").split(",").map((tag) => tag.trim()).filter(Boolean);
 }
@@ -27,6 +34,14 @@ export function ProfileForm({ profile, onboarding, synthetic }: {
   const [cvBusy, setCvBusy] = useState(false);
   const [cvError, setCvError] = useState("");
   const blank = onboarding && synthetic;
+  const [degreeProgram, setDegreeProgram] = useState(() => {
+    if (blank) return "";
+    const namedProgram = rossMasters.find((name) =>
+      name === profile.programDetail || name.split(" (")[0] === profile.programDetail
+    );
+    return profile.programCategory === "one_year_masters" && namedProgram ? namedProgram : profile.programCategory ?? "";
+  });
+  const namedMasters = rossMasters.includes(degreeProgram);
 
   async function uploadCv(file: File) {
     const body = new FormData();
@@ -67,8 +82,8 @@ export function ProfileForm({ profile, onboarding, synthetic }: {
     const graduationYear = form.get("graduationYear");
     const parsed = profileUpdateSchema.safeParse({
       fullName: form.get("fullName"),
-      programCategory: form.get("programCategory"),
-      programDetail: form.get("programDetail"),
+      programCategory: namedMasters ? "one_year_masters" : degreeProgram,
+      programDetail: namedMasters ? degreeProgram : form.get("programDetail"),
       graduationYear: graduationYear ? Number(graduationYear) : null,
       priorIndustry: form.get("priorIndustry"),
       targetIndustry: form.get("targetIndustry"),
@@ -153,16 +168,20 @@ export function ProfileForm({ profile, onboarding, synthetic }: {
           <div>
             <label htmlFor="programCategory" className={labelClass}>Degree program</label>
             <select id="programCategory" name="programCategory" required
-              defaultValue={blank ? "" : profile.programCategory ?? ""}
+              value={degreeProgram} onChange={(event) => setDegreeProgram(event.target.value)}
               className={fieldClass} {...fieldFeedback("programCategory")}>
               <option value="" disabled>Select your degree program</option>
-              {Object.entries(PROGRAM_CATEGORY_LABELS).map(([value, label]) =>
-                <option key={value} value={value}>{label}</option>)}
+              <option value="mba">{PROGRAM_CATEGORY_LABELS.mba}</option>
+              <optgroup label="Ross one-year master's programs">
+                {rossMasters.map((name) => <option key={name} value={name}>{name}</option>)}
+              </optgroup>
+              <option value="one_year_masters">One-year master&apos;s (not listed)</option>
+              <option value="other_needs_review">{PROGRAM_CATEGORY_LABELS.other_needs_review}</option>
             </select>
             {fieldError("programCategory")}
           </div>
         </div>
-        <div>
+        <div hidden={namedMasters}>
           <label htmlFor="programDetail" className={labelClass}>Program detail <span className="font-normal">(optional)</span></label>
           <input id="programDetail" name="programDetail" maxLength={120} placeholder="e.g. Full-time MBA"
             defaultValue={blank ? "" : profile.programDetail ?? ""} className={fieldClass} {...fieldFeedback("programDetail")} />
