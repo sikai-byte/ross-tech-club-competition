@@ -307,6 +307,7 @@ begin
           'reviews', coalesce((select jsonb_agg(to_jsonb(a) || jsonb_build_object(
             'email', p.email, 'total', public.finals_total(r.weights, a.scores),
             'eligible', a.state = 'assigned' and t.status in ('registered', 'locked')
+              and public.finals_is_finalist(p_event, t.id)
               and public.kickoff_has_role(p_event, a.judge_id, 'judge')
           ) order by p.email) from public.finals_assignments a
           join public.profiles p on p.id = a.judge_id join public.finals_rubrics r on r.id = a.rubric_id
@@ -524,7 +525,7 @@ begin
         or exists (select 1 from public.finals_assignments a
           join public.finals_submissions s on s.id = a.submission_id join public.teams t on t.id = s.team_id
           where a.event_id = p_event and a.state = 'assigned' and a.due_at <= v_now
-            and t.status in ('registered', 'locked'))
+            and t.status in ('registered', 'locked') and public.finals_is_finalist(p_event, t.id))
         then raise exception 'Opening requires a closed deadline, a rubric and future assignment due dates.'; end if;
       update public.finals_settings set opened_at = v_now where event_id = p_event;
 
