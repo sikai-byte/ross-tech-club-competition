@@ -308,7 +308,10 @@ begin
     when 'open' then
       if v_settings.opened_at is not null or v_now < v_settings.submission_due_at
         or not exists (select 1 from public.round1_rubrics where event_id = p_event)
-        or exists (select 1 from public.round1_assignments where event_id = p_event and state = 'assigned' and due_at <= v_now)
+        or exists (select 1 from public.round1_assignments a
+          join public.round1_submissions s on s.id = a.submission_id join public.teams t on t.id = s.team_id
+          where a.event_id = p_event and a.state = 'assigned' and a.due_at <= v_now
+            and t.status in ('registered', 'locked'))
         then raise exception 'Opening requires a closed deadline, a rubric and future assignment due dates.'; end if;
       update public.round1_settings set opened_at = v_now where event_id = p_event;
     when 'draft_review', 'submit_review', 'recuse', 'reopen', 'exclude', 'reschedule' then

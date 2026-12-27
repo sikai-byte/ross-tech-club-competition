@@ -89,6 +89,22 @@ it("tracks concurrent replacements, receipts, missing teams, cutoff and reasoned
     .resolves.toEqual([{ reason: "Approved manual fallback" }]);
 });
 
+it("allows judging to open after a team with an expired assignment withdraws", async () => {
+  const team = await registeredTeam("Withdrawn after assignment");
+  const judge = await db.student({ role: "judge" });
+  await mutate("configure", { due: future() });
+  await mutate("rubric", { weights: [25, 25, 25, 15, 10] });
+  const submission = await paper(team.captain);
+  await closeSubmissions();
+  await mutate("check_anonymity", { paper: submission });
+  await mutate("assign", { paper: submission, judge: judge.id, due: future() });
+  await db.sql("update public.round1_assignments set due_at = now() - interval '1 second'");
+  await expect(mutate("open")).rejects.toThrow(/future assignment due dates/);
+  await db.rpc(organizer, "organizer_withdraw_team", team.id, "Team withdrew");
+  await expect(mutate("open")).resolves.toBeNull();
+  await expect(read("judge", judge)).resolves.toEqual([]);
+});
+
 it("limits each judge to their own frozen anonymous assignments, notes and scores", async () => {
   const team = await registeredTeam("Private identity");
   const unassigned = await registeredTeam("Unassigned identity");
