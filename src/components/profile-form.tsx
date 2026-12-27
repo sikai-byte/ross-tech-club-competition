@@ -61,7 +61,7 @@ export function ProfileForm({ profile, onboarding, synthetic }: {
     const file = form.get("cv");
     const selectedCv = file instanceof File && file.name ? file : null;
     if (selectedCv && (!selectedCv.size || selectedCv.size > CV_MAX_BYTES || selectedCv.type !== "application/pdf")) {
-      setCvError("Select a PDF no larger than 5 MB.");
+      setCvError("Select a PDF no larger than 4 MB.");
       return;
     }
     const graduationYear = form.get("graduationYear");
@@ -103,7 +103,7 @@ export function ProfileForm({ profile, onboarding, synthetic }: {
           await uploadCv(selectedCv);
           if (cvInput instanceof HTMLInputElement) cvInput.value = "";
         } catch {
-          setCvError("Your profile was saved, but your CV was not uploaded. Check that it is a valid PDF no larger than 5 MB and try again.");
+          setCvError("Your profile was saved, but your CV was not uploaded. Check that it is a valid PDF no larger than 4 MB and try again.");
           return;
         }
       }
@@ -194,7 +194,7 @@ export function ProfileForm({ profile, onboarding, synthetic }: {
         <input id="cv" name="cv" type="file" accept="application/pdf" className={fieldClass}
           aria-describedby={cvError ? "cv-note cv-error" : "cv-note"} />
         <p id="cv-note" className="text-sm text-ink-muted">
-          PDF only, up to 5 MB. Save your profile to upload or replace it. Only you and authorized organizers can access it; it never appears in teammate discovery.
+          PDF only, up to 4 MB. Save your profile to upload or replace it. Only you and authorized organizers can access it; it never appears in teammate discovery.
         </p>
         {cv.cvFilename && (
           <div className="space-y-2">

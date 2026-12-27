@@ -304,6 +304,19 @@ describe("private CV HTTP handlers", () => {
     expect(createServiceRoleSupabaseClient).not.toHaveBeenCalled();
   });
 
+  it("rejects oversized declared multipart requests without parsing the body", async () => {
+    signedIn();
+    const oversized = new Request("http://localhost/api/profile/cv", {
+      method: "POST", headers: { "Content-Length": String(4 * 1024 * 1024 + 256 * 1024 + 1) },
+    });
+    const parse = vi.spyOn(oversized, "formData");
+    const response = await uploadCv(oversized);
+    expect(response.status).toBe(413);
+    expect(await response.json()).toEqual({ error: "payload_too_large" });
+    expect(parse).not.toHaveBeenCalled();
+    expect(createServiceRoleSupabaseClient).not.toHaveBeenCalled();
+  });
+
   it("uploads a PDF only to the session user's private key and records its metadata", async () => {
     signedIn();
     const upload = vi.fn().mockResolvedValue({ error: null });
@@ -312,7 +325,10 @@ describe("private CV HTTP handlers", () => {
     database({ from: () => ({ ...selectResult({ id: user.userId }), update }) });
     database({ storage: { from: bucket } }, true);
 
-    const response = await uploadCv(pdfRequest(new File(["%PDF-1.7"], "synthetic.pdf", { type: "application/pdf" })));
+    const pdf = new File(["%PDF-", new Uint8Array(4 * 1024 * 1024 - 5)], "synthetic.pdf", { type: "application/pdf" });
+    const uploadRequest = pdfRequest(pdf);
+    uploadRequest.headers.set("Content-Length", String(4 * 1024 * 1024 + 256 * 1024));
+    const response = await uploadCv(uploadRequest);
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ cvFilename: "synthetic.pdf", cvUploadedAt: expect.any(String) });
     expect(bucket).toHaveBeenCalledExactlyOnceWith(CV_BUCKET);

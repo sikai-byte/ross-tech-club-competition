@@ -20,8 +20,9 @@ export async function POST(request: Request) {
   const ctx = await getAuthenticatedContext();
   if (!ctx) return failure("unauthenticated", 401);
 
-  if (Number(request.headers.get("content-length")) > CV_MAX_BYTES + 16 * 1024) {
-    return failure("invalid_cv_pdf", 400);
+  const contentLength = request.headers.get("content-length");
+  if (contentLength !== null && Number(contentLength) > CV_MAX_BYTES + 256 * 1024) {
+    return failure("payload_too_large", 413);
   }
 
   const form = await request.formData().catch(() => null);
