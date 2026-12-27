@@ -444,10 +444,14 @@ export function DemoPreview() {
         )}
 
         {/* TAB 3: SCHEDULED PROMPTS */}
-        {activeTab === "prompts" && <DemoPromptsTab />}
+        <div hidden={activeTab !== "prompts"}>
+          <DemoPromptsTab />
+        </div>
 
         {/* TAB 4: JUDGE SCORING & COLLABORATION */}
-        {activeTab === "judging" && <DemoJudgingTab />}
+        <div hidden={activeTab !== "judging"}>
+          <DemoJudgingTab />
+        </div>
 
         {/* TAB 5: ORGANIZER VIEW */}
         {activeTab === "organizer" && (
