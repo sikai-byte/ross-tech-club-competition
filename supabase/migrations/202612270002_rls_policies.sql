@@ -81,7 +81,9 @@ as $$
      and public.has_active_event_role(p_event_id, 'organizer');
 $$;
 
-create or replace function public.is_any_mfa_organizer()
+-- Event-scoped: true only if caller is an MFA-verified organizer for an event
+-- in which p_target_user_id holds a role assignment.
+create or replace function public.is_mfa_organizer_for_user(p_target_user_id uuid)
 returns boolean
 language sql
 stable
@@ -91,14 +93,19 @@ as $$
   select public.is_mfa_aal2()
      and exists (
        select 1
-       from public.role_assignments ra
-       where ra.user_id = auth.uid()
-         and ra.role = 'organizer'
-         and ra.revoked_at is null
+       from public.role_assignments org_ra
+       join public.role_assignments target_ra
+         on target_ra.event_id = org_ra.event_id
+       where org_ra.user_id = auth.uid()
+         and org_ra.role = 'organizer'
+         and org_ra.revoked_at is null
+         and target_ra.user_id = p_target_user_id
      );
 $$;
 
-create or replace function public.is_verified_participant_any_event()
+-- Event-scoped: true only if caller and p_target_user_id are both active participants
+-- in the same event.
+create or replace function public.shares_participant_event(p_target_user_id uuid)
 returns boolean
 language sql
 stable
@@ -107,10 +114,15 @@ set search_path = public
 as $$
   select exists (
     select 1
-    from public.role_assignments ra
-    where ra.user_id = auth.uid()
-      and ra.role = 'participant'
-      and ra.revoked_at is null
+    from public.role_assignments caller_ra
+    join public.role_assignments target_ra
+      on target_ra.event_id = caller_ra.event_id
+    where caller_ra.user_id = auth.uid()
+      and caller_ra.role = 'participant'
+      and caller_ra.revoked_at is null
+      and target_ra.user_id = p_target_user_id
+      and target_ra.role = 'participant'
+      and target_ra.revoked_at is null
   );
 $$;
 
@@ -242,13 +254,13 @@ create policy profiles_participant_read_discoverable
   to authenticated
   using (
     discoverable_opt_in = true
-    and public.is_verified_participant_any_event()
+    and public.shares_participant_event(id)
   );
 
-create policy profiles_organizer_read_all
+create policy profiles_organizer_read_event_scoped
   on public.profiles for select
   to authenticated
-  using (public.is_any_mfa_organizer());
+  using (public.is_mfa_organizer_for_user(id));
 
 -- 6. Role assignments policies (users can read own roles; ONLY MFA-verified organizers can grant/revoke)
 create policy role_assignments_self_select
