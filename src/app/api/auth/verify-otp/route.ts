@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { normalizeEmail } from "@/lib/auth/policy";
+import { isUmichEmail, normalizeEmail } from "@/lib/auth/policy";
+import { DEFAULT_EVENT_ID } from "@/lib/config/event-defaults";
 import { getFeatureFlags } from "@/lib/config/feature-flags";
+import { createServiceRoleSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const verifyOtpSchema = z.object({
@@ -57,13 +59,13 @@ export async function POST(request: Request) {
   }
 
   const email = normalizeEmail(parsed.data.email);
-  const { error } = await supabase.auth.verifyOtp({
+  const { data: verifyData, error } = await supabase.auth.verifyOtp({
     email,
     token: parsed.data.code,
     type: "email",
   });
 
-  if (error) {
+  if (error || !verifyData.user) {
     return NextResponse.json(
       {
         error: "invalid_or_expired_code",
@@ -71,6 +73,55 @@ export async function POST(request: Request) {
       },
       { status: 401 }
     );
+  }
+
+  // Idempotently provision the user's profile and initial event role on verified sign-in.
+  const adminSupabase = createServiceRoleSupabaseClient();
+  if (adminSupabase) {
+    const userId = verifyData.user.id;
+    await adminSupabase
+      .from("profiles")
+      .upsert({ id: userId, email }, { onConflict: "id", ignoreDuplicates: true });
+
+    const { data: existingRoles } = await adminSupabase
+      .from("role_assignments")
+      .select("role")
+      .eq("event_id", DEFAULT_EVENT_ID)
+      .eq("user_id", userId)
+      .is("revoked_at", null);
+
+    if (!existingRoles || existingRoles.length === 0) {
+      if (isUmichEmail(email)) {
+        await adminSupabase.from("role_assignments").upsert(
+          { event_id: DEFAULT_EVENT_ID, user_id: userId, role: "participant" },
+          { onConflict: "event_id,user_id,role", ignoreDuplicates: true }
+        );
+      } else {
+        const { data: invite } = await adminSupabase
+          .from("judge_invitations")
+          .select("id")
+          .eq("event_id", DEFAULT_EVENT_ID)
+          .ilike("email", email)
+          .eq("status", "pending")
+          .gt("expires_at", new Date().toISOString())
+          .maybeSingle();
+
+        if (invite) {
+          await adminSupabase.from("role_assignments").upsert(
+            { event_id: DEFAULT_EVENT_ID, user_id: userId, role: "judge" },
+            { onConflict: "event_id,user_id,role", ignoreDuplicates: true }
+          );
+          await adminSupabase
+            .from("judge_invitations")
+            .update({
+              status: "accepted",
+              accepted_by: userId,
+              accepted_at: new Date().toISOString(),
+            })
+            .eq("id", invite.id);
+        }
+      }
+    }
   }
 
   return NextResponse.json({ verified: true });

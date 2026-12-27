@@ -7,7 +7,7 @@ import { getFeatureFlags } from "@/lib/config/feature-flags";
 
 export default async function DashboardPage() {
   const ctx = await getAuthenticatedContext();
-  if (!ctx || ctx.roles.length === 0) {
+  if (!ctx) {
     redirect("/auth/sign-in");
   }
 
@@ -23,10 +23,17 @@ export default async function DashboardPage() {
           <span className="font-mono uppercase">{ctx.mfaLevel}</span>
         </p>
         <div className="mt-6 rounded-xl border border-surface-border bg-white p-6 shadow-card">
-          <p className="text-sm text-ink-muted">
-            Profile onboarding, team discovery, and registration workflows unlock in R1 once
-            approved by the organizing committee.
-          </p>
+          {ctx.roles.length === 0 ? (
+            <p className="text-sm text-ink-muted">
+              No active competition role is assigned to this account yet. If you believe this is an
+              error, contact the organizing committee.
+            </p>
+          ) : (
+            <p className="text-sm text-ink-muted">
+              Profile onboarding, team discovery, and registration workflows unlock in R1 once
+              approved by the organizing committee.
+            </p>
+          )}
         </div>
       </main>
       <SiteFooter contactEmails={APPROVED_EVENT_DEFAULTS.contactEmails} />
