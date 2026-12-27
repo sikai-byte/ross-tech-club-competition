@@ -167,6 +167,25 @@ create trigger trg_teams_prevent_empty_reinstatement
 before update on public.teams
 for each row execute function public.prevent_empty_team_reinstatement();
 
+-- Withdrawing by any path closes the team's invitations and join requests for good.
+create or replace function public.revoke_invitations_of_withdrawn_team()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  update public.team_invitations set status = 'revoked', responded_at = now()
+   where team_id = new.id and status = 'pending';
+  return null;
+end;
+$$;
+
+create trigger trg_teams_revoke_invitations
+after update on public.teams
+for each row
+when (new.status = 'withdrawn' and old.status <> 'withdrawn')
+execute function public.revoke_invitations_of_withdrawn_team();
+
 -- A student cannot change their program once their team has requested registration.
 create or replace function public.enforce_program_frozen_for_submitted_team()
 returns trigger

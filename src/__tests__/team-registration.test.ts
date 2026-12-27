@@ -575,6 +575,29 @@ describe("P0.3 with the organizer dashboard's team actions", () => {
     );
     expect(await db.teamRow(team.id)).toMatchObject({ status: "withdrawn", size: 0 });
   });
+
+  it("does not revive invitations or join requests when a withdrawn team is reinstated", async () => {
+    const team = await db.team(["mba", "mba"]);
+    const invitee = await db.student();
+    const applicant = await db.student();
+    await db.invite(team.captain, team.id, invitee);
+    await db.rpc(team.captain, "update_team_listing", team.id, "Maize", true, "", "");
+    await db.rpc(applicant, "request_to_join", team.id);
+    const reviewer = await organizer();
+
+    await setStatus(reviewer, team.id, "withdraw");
+    await setStatus(reviewer, team.id, "return_to_forming");
+
+    expect((await workspace(invitee)).invitations).toEqual([]);
+    expect((await workspace(applicant)).invitations).toEqual([]);
+    expect((await workspace(team.captain)).team).toMatchObject({ pending: [] });
+    expect(
+      await db.sql("select direction, status from public.team_invitations where team_id = $1 and status <> 'accepted' order by direction", [team.id])
+    ).toEqual([
+      { direction: "team_invite", status: "revoked" },
+      { direction: "join_request", status: "revoked" },
+    ]);
+  });
 });
 
 describe("P0.3 team finder and privacy", () => {
