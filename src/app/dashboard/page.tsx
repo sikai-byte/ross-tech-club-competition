@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ParticipantPage } from "@/components/participant-page";
+import { ParticipantNav } from "@/components/teams/ui";
 import { getAuthenticatedContext } from "@/lib/auth/session";
 import { APPROVED_EVENT_DEFAULTS } from "@/lib/config/event-defaults";
+import { getFeatureFlags } from "@/lib/config/feature-flags";
 import { getPublicEventContent } from "@/lib/content/public-content";
 import { getBindingAgreementStatus, loadAgreements } from "@/lib/data/agreements";
 import { formatEasternTime, loadDashboardData } from "@/lib/data/dashboard";
@@ -57,6 +59,11 @@ export default async function DashboardPage() {
           {team && <p className="text-sm font-semibold text-ross-navy">
             {team.name}{team.teamNumber !== null && ` · ${formatTeamNumber(team.teamNumber)}`}
           </p>}
+          {participant && (
+            <div className="mt-3">
+              <ParticipantNav myTeam={getFeatureFlags().registrationEnabled} directory={teamDiscoveryEnabled} />
+            </div>
+          )}
           <p className="mt-2 text-sm leading-relaxed text-ink-muted">
             Your team registers for the competition here. A MaizePages RSVP is separate and does not register your team.
           </p>

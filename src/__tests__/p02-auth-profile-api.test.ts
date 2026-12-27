@@ -193,6 +193,18 @@ describe("P0.2 protected HTTP handlers", () => {
     expect(createServerSupabaseClient).not.toHaveBeenCalled();
   });
 
+  it("tells a student why their program is locked after their team has requested registration", async () => {
+    signedIn();
+    const message = "Your degree program cannot change after your team has requested registration. Contact the organizers.";
+    const rejected = selectResult(null, { message });
+    database({ from: vi.fn().mockReturnValue({ update: vi.fn().mockReturnValue(rejected) }) });
+
+    const response = await putProfile(request("/api/profile", "PUT", profileInput));
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: "program_locked", message });
+  });
+
   it("returns the public non-binding provisional notice without exposing any acceptance", async () => {
     const documents = selectResult([]);
     const from = vi.fn().mockReturnValue(documents);
