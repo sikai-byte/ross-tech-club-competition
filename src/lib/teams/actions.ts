@@ -313,7 +313,7 @@ export async function organizerTeamAction(_: ActionState | null, form: FormData)
   if (!decision.success) {
     return { ok: false, message: "Choose an action." };
   }
-  return callTeamRpc(
+  const result = await callTeamRpc(
     form,
     { teamId: id, reason: text, userId: z.string().optional() },
     ORGANIZER_ACTIONS[decision.data],
@@ -324,4 +324,8 @@ export async function organizerTeamAction(_: ActionState | null, form: FormData)
     }),
     "Saved and logged."
   );
+  if (decision.data === "captain" && result.message === "Captaincy can only go to a current team member.") {
+    return { ok: false, message: "Choose a current team member as team lead." };
+  }
+  return result;
 }

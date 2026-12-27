@@ -60,6 +60,7 @@ export default async function TeamReviewsPage() {
 function TeamReview({ team }: { team: OrganizerTeam }) {
   const open = team.status === "forming" || team.status === "pending_review";
   const status = team.waitlisted ? "Waitlisted" : team.status.replace("_", " ");
+  const transferDescriptionId = `transfer-team-lead-${team.id}`;
 
   return (
     <Card title={team.name}>
@@ -71,6 +72,7 @@ function TeamReview({ team }: { team: OrganizerTeam }) {
         {team.members.map((member) => (
           <li key={member.userId}>
             {member.name || "Name not added yet"} · {formatProgram(member.program)}
+            {member.role === "captain" && " · Team lead"}
           </li>
         ))}
       </ul>
@@ -111,7 +113,7 @@ function TeamReview({ team }: { team: OrganizerTeam }) {
             Withdraw
           </button>
           <label className="ml-auto flex items-center gap-2 text-xs text-ink-muted">
-            New primary contact
+            New team lead
             <select name="userId" className="rounded-md border border-surface-border px-2 py-1.5">
               {team.members.map((member) => (
                 <option key={member.userId} value={member.userId}>
@@ -120,10 +122,13 @@ function TeamReview({ team }: { team: OrganizerTeam }) {
               ))}
             </select>
           </label>
-          <button name="decision" value="captain" className={secondaryButtonClass}>
-            Set primary contact
+          <button name="decision" value="captain" aria-describedby={transferDescriptionId} className={secondaryButtonClass}>
+            Transfer team lead
           </button>
         </div>
+        <p id={transferDescriptionId} className="text-xs text-ink-muted">
+          Transferring the role moves roster-management rights to the selected team member.
+        </p>
       </ActionForm>
     </Card>
   );
