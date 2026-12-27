@@ -72,7 +72,7 @@ function TeamReview({ team }: { team: OrganizerTeam }) {
       <ActionForm action={organizerTeamAction} fields={{ teamId: team.id }} className="space-y-3">
         <label className="block text-sm font-semibold text-ross-navy">
           Reason (required for everything except approval; logged)
-          <input name="reason" maxLength={500} className={inputClass} />
+          <textarea name="reason" rows={2} maxLength={500} className={inputClass} />
         </label>
         <div className="flex flex-wrap items-center gap-2">
           {team.status === "pending_review" && (
