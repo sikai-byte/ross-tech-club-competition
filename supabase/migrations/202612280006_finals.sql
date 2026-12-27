@@ -437,6 +437,10 @@ begin
         trim(coalesce(p_input->>'demo_instructions', ''))
       from public.finals_submissions where event_id = p_event and team_id = v_team
       returning * into v_submission;
+      update public.finals_gallery
+         set organizer_approved_at = null,
+             organizer_approved_by = null
+       where event_id = p_event and team_id = v_team;
       v_target := v_submission.id;
       v_meta := jsonb_build_object('team_id', v_team, 'version', v_submission.version, 'late', v_submission.late);
 
