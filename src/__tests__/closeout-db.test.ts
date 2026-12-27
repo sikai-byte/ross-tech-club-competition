@@ -157,6 +157,10 @@ it("records a purge, archives registration, rolls over clean settings, and keeps
   });
   await expect(db.as(null, "select status, registration_enabled from public.events where id = $1", [EVENT_ID]))
     .resolves.toEqual([{ status: "published", registration_enabled: false }]);
+  await expect(db.sql("select kickoff_locked_at is not null as locked from public.events where id = $1", [EVENT_ID]))
+    .resolves.toEqual([{ locked: true }]);
+  await expect(db.rpc(await db.student(), "create_team", EVENT_ID, "After archive"))
+    .rejects.toThrow(/deadline has passed/);
   await expect(db.sql("select event_archived_by from public.closeout_settings where event_id = $1", [EVENT_ID]))
     .resolves.toEqual([{ event_archived_by: organizer.id }]);
 
