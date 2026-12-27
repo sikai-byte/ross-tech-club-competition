@@ -10,8 +10,10 @@ import {
   UserCheck,
   Users,
 } from "lucide-react";
+import { DemoJudgingTab } from "@/components/demo-judging-tab";
+import { DemoPromptsTab } from "@/components/demo-prompts-tab";
 
-type DemoTab = "student" | "teams" | "organizer";
+type DemoTab = "student" | "teams" | "prompts" | "judging" | "organizer";
 type CompositionScenario = "four_mba" | "two_mba_two_masters" | "one_mba_three_masters";
 
 interface DemoMember {
@@ -175,17 +177,19 @@ export function DemoPreview() {
             </h1>
           </div>
 
-          {/* Role switcher — Hick's Law (3 clear choices) & Fitts's Law (>=44px) */}
+          {/* Role & workflow switcher — Fitts's Law (>=44px) */}
           <div
             role="tablist"
             aria-label="Demo role views"
-            className="inline-flex rounded-lg border border-surface-border bg-white p-1 shadow-card"
+            className="flex flex-wrap rounded-lg border border-surface-border bg-white p-1 shadow-card"
           >
             {(
               [
-                { id: "student", label: "Student View" },
+                { id: "student", label: "Student" },
                 { id: "teams", label: "Teams & Finder" },
-                { id: "organizer", label: "Organizer View" },
+                { id: "prompts", label: "Prompts" },
+                { id: "judging", label: "Judge Scoring" },
+                { id: "organizer", label: "Organizer" },
               ] as const
             ).map((tab) => {
               const selected = activeTab === tab.id;
@@ -439,7 +443,13 @@ export function DemoPreview() {
           </section>
         )}
 
-        {/* TAB 3: ORGANIZER VIEW */}
+        {/* TAB 3: SCHEDULED PROMPTS */}
+        {activeTab === "prompts" && <DemoPromptsTab />}
+
+        {/* TAB 4: JUDGE SCORING & COLLABORATION */}
+        {activeTab === "judging" && <DemoJudgingTab />}
+
+        {/* TAB 5: ORGANIZER VIEW */}
         {activeTab === "organizer" && (
           <section aria-label="Organizer view preview" className="mt-8 space-y-6">
             <div className="grid gap-4 sm:grid-cols-3">
