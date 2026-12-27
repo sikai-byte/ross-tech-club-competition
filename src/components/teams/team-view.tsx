@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { ActionForm } from "@/components/teams/action-form";
+import { CreateTeamForm } from "@/components/teams/create-team-form";
 import {
   buttonClass,
   Card,
@@ -11,7 +11,6 @@ import {
 import {
   cancelInvitation,
   cancelRegistrationRequest,
-  createTeam,
   inviteByEmail,
   leaveTeam,
   removeMember,
@@ -85,34 +84,8 @@ export function TeamView({
         </Card>
       )}
 
-      {team ? (
-        <TeamDetails workspace={workspace} team={team} />
-      ) : (
-        !registration.closed && (
-          <Card title="Create a team">
-            <p className="text-sm text-ink-muted">
-              You become the captain. Teams need four members to register.
-              {directory && (
-                <>
-                  {" "}
-                  Or{" "}
-                  <Link href="/find-teammates" className="font-semibold text-ross-navy underline">
-                    find a team to join
-                  </Link>
-                  .
-                </>
-              )}
-            </p>
-            <ActionForm action={createTeam} className="flex flex-wrap items-end gap-3">
-              <label className={`${labelClass} min-w-0 flex-1`}>
-                Team name
-                <input name="name" required maxLength={80} className={inputClass} />
-              </label>
-              <button className={buttonClass}>Create team</button>
-            </ActionForm>
-          </Card>
-        )
-      )}
+      <CreateTeamForm teamId={team?.id ?? null} closed={registration.closed} directory={directory} />
+      {team && <TeamDetails workspace={workspace} team={team} />}
     </div>
   );
 }
@@ -208,7 +181,7 @@ function TeamDetails({ workspace, team }: { workspace: TeamWorkspace; team: MyTe
               >
                 <label className={`${labelClass} min-w-0 flex-1`}>
                   @umich.edu email
-                  <input name="email" type="email" required className={inputClass} />
+                  <input name="email" type="email" required maxLength={254} className={inputClass} />
                 </label>
                 <button className={buttonClass}>Send invitation</button>
               </ActionForm>
