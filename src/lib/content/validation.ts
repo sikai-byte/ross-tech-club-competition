@@ -26,7 +26,16 @@ export const eventCopySchema = z.object({
   prizeCopy: text,
   maizepagesUrl: webUrl,
   contactEmails: z.array(z.string().trim().email()).min(1, "Enter at least one contact email."),
-}).strict();
+  registrationEnabled: z.boolean().optional(),
+  registrationOpenAt: timestamp.optional(),
+  registrationCloseAt: timestamp.optional(),
+  maxRegisteredParticipants: z.number().int().positive().max(2147483647).nullable().optional(),
+  waitlistEnabled: z.boolean().optional(),
+}).strict().refine(
+  ({ registrationOpenAt, registrationCloseAt }) => !registrationOpenAt || !registrationCloseAt
+    || Date.parse(registrationCloseAt) > Date.parse(registrationOpenAt),
+  { path: ["registrationCloseAt"], message: "Registration must close after it opens." }
+);
 
 export const milestoneSchema = z.object({
   title: text,

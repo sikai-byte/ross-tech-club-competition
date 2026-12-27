@@ -10,6 +10,34 @@ const sponsor = { name: "Example partner", tier: "technology_partner", recogniti
 const milestone = { title: "Info session", displayLabel: "Fri Jan 15 · 1:00 PM ET" };
 
 describe("public content validation", () => {
+  it("accepts nullable registration settings and a valid ET window with a positive participant cap", () => {
+    const registration = {
+      registrationEnabled: true, registrationOpenAt: "2027-01-15T13:00:00-05:00",
+      registrationCloseAt: "2027-01-19T23:00:00-05:00", maxRegisteredParticipants: 150, waitlistEnabled: false,
+    };
+    expect(eventCopySchema.parse({ ...eventCopy, ...registration })).toEqual({ ...eventCopy, ...registration });
+    expect(eventCopySchema.parse({
+      ...eventCopy, registrationOpenAt: "", registrationCloseAt: null, maxRegisteredParticipants: null,
+    })).toMatchObject({ registrationOpenAt: null, registrationCloseAt: null, maxRegisteredParticipants: null });
+  });
+
+  it.each(["2027-01-15T17:59:59Z", "2027-01-15T18:00:00Z"])("rejects a cutoff at or before opening: %s", (registrationCloseAt) => {
+    const result = eventCopySchema.safeParse({
+      ...eventCopy, registrationOpenAt: "2027-01-15T13:00:00-05:00", registrationCloseAt,
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.error.issues[0]?.path).toEqual(["registrationCloseAt"]);
+  });
+
+  it.each([0, -1, 1.5])("rejects an invalid participant cap: %s", (maxRegisteredParticipants) => {
+    expect(eventCopySchema.safeParse({ ...eventCopy, maxRegisteredParticipants }).success).toBe(false);
+  });
+
+  it("rejects non-boolean registration and waitlist values", () => {
+    expect(eventCopySchema.safeParse({ ...eventCopy, registrationEnabled: "true" }).success).toBe(false);
+    expect(eventCopySchema.safeParse({ ...eventCopy, waitlistEnabled: 1 }).success).toBe(false);
+  });
+
   it("accepts complete copy, timezone-aware dates, optional links, site logos and publication states", () => {
     expect(eventCopySchema.parse(eventCopy)).toEqual(eventCopy);
     expect(sponsorSchema.parse({ ...sponsor, logoAssetPath: "/logos/example.svg", websiteUrl: "" }).websiteUrl).toBeNull();

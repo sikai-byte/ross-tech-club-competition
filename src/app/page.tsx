@@ -4,7 +4,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { getAuthenticatedContext } from "@/lib/auth/session";
 import { getFeatureFlags } from "@/lib/config/feature-flags";
-import { getPublicEventContent } from "@/lib/content/public-content";
+import { getPublicEventContent, getPublicRegistrationStatus } from "@/lib/content/public-content";
 
 export const dynamic = "force-dynamic";
 
@@ -13,19 +13,19 @@ export default async function HomePage() {
   if (!content) notFound();
 
   const features = getFeatureFlags();
-  const registrationEnabled = features.registrationEnabled && content.event.registrationEnabled;
+  const registrationStatus = getPublicRegistrationStatus(content.event, features.registrationEnabled);
 
   return (
     <div className="flex min-h-screen flex-col">
       <SiteHeader
-        features={{ ...features, registrationEnabled }}
+        features={{ ...features, registrationEnabled: registrationStatus === "open" }}
         signedIn={Boolean(auth)}
         canEditContent={auth?.mfaLevel === "aal2" && auth.roles.includes("organizer")}
       />
       <div className="flex-1">
         <LandingSections
           {...content}
-          registrationEnabled={registrationEnabled}
+          registrationStatus={registrationStatus}
           signedIn={Boolean(auth)}
         />
       </div>

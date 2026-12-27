@@ -69,8 +69,9 @@ Documented in `.env.example` (never commit real secrets):
 
 With Supabase configured, the public site reads the published event and its approved entries from
 the database. Sign in with an organizer account at MFA assurance level `aal2`, then open
-`/organizer/content`. Save a draft of event and prize wording to leave the public copy unchanged,
-or publish to replace it. For milestones, sponsors, FAQs and announcements, **Publish** makes the
+`/organizer/content`. Save a draft of event copy and registration settings to leave live values
+unchanged, or publish to apply it. Registration settings include the ET window, participant cap,
+and waitlist. For milestones, sponsors, FAQs and announcements, **Publish** makes the
 entry eligible for display; **Save draft** or **Archive** hides it. Only public-audience
 announcements appear on the public site. Add official MaizePages URLs once confirmed. Publishing
 changes, including deadline and sponsor edits, are recorded in the audit log.

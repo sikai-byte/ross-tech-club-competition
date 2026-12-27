@@ -108,17 +108,35 @@ describe("organizer content routes", () => {
     const copy = {
       name: "Event", termLabel: "Winter 2027", tagline: "Headline", heroSummary: "Public summary",
       prizeCopy: "Prizes", maizepagesUrl: "", contactEmails: ["organizer@example.com"],
+      registrationEnabled: true, registrationOpenAt: "2027-01-15T13:00:00-05:00",
+      registrationCloseAt: "2027-01-19T23:00:00-05:00", maxRegisteredParticipants: 150, waitlistEnabled: false,
     };
     expect((await patchEvent(request("PATCH", { action: "draft", copy }))).status).toBe(200);
     expect(from).toHaveBeenCalledWith("event_content_drafts");
     expect(upsert).toHaveBeenCalledWith({
-      event_id: DEFAULT_EVENT_ID, copy: expect.objectContaining({ prize_copy: "Prizes", maizepages_url: null }),
+      event_id: DEFAULT_EVENT_ID, copy: expect.objectContaining({
+        prize_copy: "Prizes", maizepages_url: null, registration_enabled: true,
+        registration_open_at: copy.registrationOpenAt, registration_close_at: copy.registrationCloseAt,
+        max_registered_participants: 150, waitlist_enabled: false,
+      }),
     });
     expect(rpc).not.toHaveBeenCalled();
 
     expect((await patchEvent(request("PATCH", { action: "publish", copy }))).status).toBe(200);
     expect(rpc).toHaveBeenCalledWith("publish_event_copy", {
-      p_event_id: DEFAULT_EVENT_ID, p_copy: expect.objectContaining({ prize_copy: "Prizes" }),
+      p_event_id: DEFAULT_EVENT_ID, p_copy: expect.objectContaining({
+        prize_copy: "Prizes", registration_enabled: true, registration_open_at: copy.registrationOpenAt,
+        registration_close_at: copy.registrationCloseAt, max_registered_participants: 150, waitlist_enabled: false,
+      }),
+    });
+
+    rpc.mockResolvedValueOnce({ error: { code: "23514", message: "violates check constraint events_registration_window_valid" } });
+    const invalidWindow = await patchEvent(request("PATCH", {
+      action: "publish", copy: { ...copy, registrationOpenAt: undefined },
+    }));
+    expect(invalidWindow.status).toBe(400);
+    expect(await invalidWindow.json()).toMatchObject({
+      fieldErrors: { "copy.registrationCloseAt": "Registration must close after it opens." },
     });
   });
 });

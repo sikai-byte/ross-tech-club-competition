@@ -4,7 +4,7 @@ import {
   APPROVED_SPONSORS_DEFAULTS, DEFAULT_EVENT_ID,
 } from "@/lib/config/event-defaults";
 import {
-  getOrganizerEventContent, getPublicEventContent, selectPublishedContent, toDatabaseFields,
+  getOrganizerEventContent, getPublicEventContent, getPublicRegistrationStatus, selectPublishedContent, toDatabaseFields,
 } from "@/lib/content/public-content";
 import type { EventAnnouncement, PublicationStatus } from "@/lib/domain/types";
 
@@ -34,6 +34,18 @@ const bundle = {
 beforeEach(() => createClient.mockReset());
 
 describe("public event content", () => {
+  it("only advertises registration when enabled and within the published window", () => {
+    const window = {
+      ...event, registrationEnabled: true, registrationOpenAt: "2027-01-15T13:00:00-05:00",
+      registrationCloseAt: "2027-01-22T13:00:00-05:00",
+    };
+    expect(getPublicRegistrationStatus(window, true, Date.parse("2027-01-15T17:59:59Z"))).toBe("upcoming");
+    expect(getPublicRegistrationStatus(window, true, Date.parse("2027-01-15T18:00:00Z"))).toBe("open");
+    expect(getPublicRegistrationStatus(window, true, Date.parse("2027-01-22T18:00:00Z"))).toBe("closed");
+    expect(getPublicRegistrationStatus(window, false, Date.parse("2027-01-15T18:00:00Z"))).toBe("upcoming");
+    expect(getPublicRegistrationStatus(event, true)).toBe("upcoming");
+  });
+
   it("filters all draft and archived entries, even if the caller sees them as an organizer", () => {
     expect(selectPublishedContent(bundle)).toEqual({
       event, milestones: [milestone], sponsors: [sponsor], faqs: [faq], announcements: [announcement],

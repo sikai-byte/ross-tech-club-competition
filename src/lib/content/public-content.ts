@@ -30,6 +30,13 @@ export interface OrganizerEventContent extends EventContent {
   eventDraft: EventCopy | null;
 }
 
+export function getPublicRegistrationStatus(event: CompetitionEvent, featureEnabled: boolean, now = Date.now()) {
+  if (!featureEnabled) return "upcoming";
+  if (event.registrationCloseAt && now >= Date.parse(event.registrationCloseAt)) return "closed";
+  if (!event.registrationEnabled || (event.registrationOpenAt && now < Date.parse(event.registrationOpenAt))) return "upcoming";
+  return "open";
+}
+
 const approvedDefaults: EventContent = {
   event: APPROVED_EVENT_DEFAULTS,
   milestones: APPROVED_MILESTONES_DEFAULTS,

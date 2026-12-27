@@ -45,6 +45,14 @@ describe.each([
     expect(markup).toContain('id="main-content"');
     expect(markup).not.toContain("<footer");
   });
+
+  it("leaves the page available with safe contact details if content loading fails", async () => {
+    publicContent.mockRejectedValue(new Error("Content storage unavailable"));
+    const markup = renderToStaticMarkup(await Page());
+    expect(markup).toContain('id="main-content"');
+    expect(markup).toContain(`href="mailto:${APPROVED_EVENT_DEFAULTS.contactEmails[0]}"`);
+    expect(markup).not.toContain("View official listing on MaizePages");
+  });
 });
 
 it("redirects an unauthenticated dashboard visitor before loading the footer", async () => {

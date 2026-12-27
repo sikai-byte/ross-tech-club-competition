@@ -23,7 +23,8 @@ type Field = {
   key: string;
   label: string;
   hint?: string;
-  type?: "textarea" | "number" | "url";
+  type?: "textarea" | "number" | "url" | "checkbox" | "timestamp";
+  min?: number;
   options?: Record<string, string>;
   required?: boolean;
 };
@@ -40,6 +41,26 @@ const eventFields: Field[] = [
 
 const sortField: Field = { key: "sortOrder", label: "Sort order", type: "number", hint: "Lower numbers appear first." };
 const dateHint = "Use an ET offset, e.g. 2027-01-15T13:00:00-05:00 in winter (−04:00 in summer).";
+const registrationFields: Field[] = [
+  { key: "registrationEnabled", label: "Enable registration", type: "checkbox" },
+  { key: "waitlistEnabled", label: "Enable waitlist", type: "checkbox" },
+  { key: "registrationOpenAt", label: "Registration opens (ET)", type: "timestamp", hint: dateHint },
+  { key: "registrationCloseAt", label: "Registration cutoff (ET)", type: "timestamp", hint: dateHint },
+  { key: "maxRegisteredParticipants", label: "Maximum registered participants", type: "number", min: 1, hint: "Leave blank for no cap." },
+];
+
+const easternTime = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Detroit", year: "numeric", month: "2-digit", day: "2-digit",
+  hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZoneName: "longOffset",
+});
+
+function formatEasternTimestamp(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  const parts = Object.fromEntries(easternTime.formatToParts(date).map(({ type, value }) => [type, value]));
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}${parts.timeZoneName?.replace("GMT", "")}`;
+}
+
 const itemFields: Record<ItemTab, Field[]> = {
   milestones: [
     { key: "title", label: "Milestone name", required: true },
@@ -95,21 +116,30 @@ function EditorFields({ fields, values, errors, prefix = "" }: {
   const inputStyle = "mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-sm text-ross-navy outline-offset-2 focus-visible:outline-2 focus-visible:outline-ross-maize";
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      {fields.map(({ key, label, hint, type, options, required }) => {
+      {fields.map(({ key, label, hint, type, options, required, min }) => {
         const raw = values[key];
-        const value = Array.isArray(raw) ? raw.join(", ") : String(raw ?? (type === "number" ? 0 : ""));
+        const value = type === "timestamp" && typeof raw === "string" ? formatEasternTimestamp(raw)
+          : Array.isArray(raw) ? raw.join(", ") : String(raw ?? (type === "number" && min === undefined ? 0 : ""));
         const error = errors?.[prefix + key] ?? Object.entries(errors ?? {}).find(([path]) => path.startsWith(prefix + key + "."))?.[1];
         const describedBy = [hint && `${key}-hint`, error && `${key}-error`].filter(Boolean).join(" ") || undefined;
         const props = { id: key, name: key, required, className: inputStyle, "aria-describedby": describedBy, "aria-invalid": Boolean(error) };
         return (
           <div key={key} className={type === "textarea" ? "sm:col-span-2" : ""}>
-            <label htmlFor={key} className="text-sm font-semibold text-ross-navy">{label}</label>
-            {type === "textarea" ? <textarea {...props} defaultValue={value} rows={3} />
+            {type === "checkbox" ? (
+              <label htmlFor={key} className="flex cursor-pointer items-center gap-3 rounded-md border border-slate-300 p-3 text-sm font-semibold text-ross-navy">
+                <input {...props} type="checkbox" defaultChecked={raw === true} className="h-5 w-5 accent-ross-navy" />
+                {label}
+              </label>
+            ) : (
+              <label htmlFor={key} className="text-sm font-semibold text-ross-navy">{label}</label>
+            )}
+            {type === "checkbox" ? null
+              : type === "textarea" ? <textarea {...props} defaultValue={value} rows={3} />
               : options ? (
                 <select {...props} defaultValue={value || Object.keys(options)[0]}>
                   {Object.entries(options).map(([option, text]) => <option key={option} value={option}>{text}</option>)}
                 </select>
-              ) : <input {...props} type={type ?? "text"} defaultValue={value} />}
+              ) : <input {...props} type={type === "timestamp" ? "text" : type ?? "text"} min={min} defaultValue={value} />}
             {hint && <p id={`${key}-hint`} className="mt-1 text-xs text-ink-muted">{hint}</p>}
             {error && <p id={`${key}-error`} className="mt-1 text-sm text-red-800">{error}</p>}
           </div>
@@ -134,6 +164,7 @@ export function OrganizerContentEditor({ initialContent, preview }: {
 
   const items = tab === "event" ? [] : content[tab];
   const selected = items.find((item) => item.id === selectedId);
+  const eventValues = { ...content.event, ...content.eventDraft };
 
   function openTab(next: Tab) {
     setTab(next);
@@ -187,7 +218,18 @@ export function OrganizerContentEditor({ initialContent, preview }: {
           ? String(formData.get(key)).split(",").map((entry) => entry.trim()).filter(Boolean)
           : formData.get(key),
       ]));
-      void mutate("/event", "PATCH", action === "publish" ? "Event copy published." : "Event draft saved. The public site is unchanged.", { action, copy });
+      const capacity = formData.get("maxRegisteredParticipants");
+      void mutate("/event", "PATCH", action === "publish" ? "Event settings published." : "Event draft saved. Live settings are unchanged.", {
+        action,
+        copy: {
+          ...copy,
+          registrationEnabled: formData.has("registrationEnabled"),
+          waitlistEnabled: formData.has("waitlistEnabled"),
+          registrationOpenAt: formData.get("registrationOpenAt"),
+          registrationCloseAt: formData.get("registrationCloseAt"),
+          maxRegisteredParticipants: capacity === "" ? null : Number(capacity),
+        },
+      });
     } else {
       const item = Object.fromEntries(itemFields[tab].map(({ key, type }) => [
         key, type === "number" ? Number(formData.get(key)) : formData.get(key),
@@ -269,14 +311,21 @@ export function OrganizerContentEditor({ initialContent, preview }: {
                   : selected!.publicationStatus} />}
               </div>
               <p className="mt-2 text-sm text-ink-muted">{tab === "event"
-                ? "Save a draft to keep the live copy unchanged. Publish to replace the public copy."
+                ? "Save a draft to keep live content and settings unchanged. Publish to apply your changes."
                 : tab === "announcements" ? "Only published announcements with the Public audience are shown on the public site."
                 : "Only published entries appear on the public site. Moving a published entry to draft or archive hides it."}</p>
             </div>
             <fieldset disabled={busy}>
-              {tab === "event"
-                ? <EditorFields fields={eventFields} values={{ ...(content.eventDraft ?? content.event) }} errors={feedback?.fieldErrors} prefix="copy." />
-                : <EditorFields fields={itemFields[tab]} values={{ ...selected }} errors={feedback?.fieldErrors} />}
+              {tab === "event" ? (
+                <>
+                  <EditorFields fields={eventFields} values={eventValues} errors={feedback?.fieldErrors} prefix="copy." />
+                  <section aria-labelledby="registration-settings" className="mt-6 border-t border-surface-border pt-5">
+                    <h3 id="registration-settings" className="font-bold text-ross-navy">Registration &amp; Capacity</h3>
+                    <p className="mb-4 mt-1 text-sm text-ink-muted">Published settings apply to the competition. Leave dates blank for an open-ended window.</p>
+                    <EditorFields fields={registrationFields} values={eventValues} errors={feedback?.fieldErrors} prefix="copy." />
+                  </section>
+                </>
+              ) : <EditorFields fields={itemFields[tab]} values={{ ...selected }} errors={feedback?.fieldErrors} />}
               <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-surface-border pt-5">
                 <button type="submit" value="draft" className={secondaryButton} disabled={preview}>Save draft</button>
                 <button type="submit" value={tab === "event" ? "publish" : "approved"} className={primaryButton} disabled={preview}>Publish</button>

@@ -65,7 +65,17 @@ begin
     hero_summary = p_copy->>'hero_summary',
     prize_copy = p_copy->>'prize_copy',
     maizepages_url = p_copy->>'maizepages_url',
-    contact_emails = array(select jsonb_array_elements_text(p_copy->'contact_emails'))
+    contact_emails = array(select jsonb_array_elements_text(p_copy->'contact_emails')),
+    registration_enabled = case when p_copy ? 'registration_enabled'
+      then (p_copy->>'registration_enabled')::boolean else registration_enabled end,
+    registration_open_at = case when p_copy ? 'registration_open_at'
+      then (p_copy->>'registration_open_at')::timestamptz else registration_open_at end,
+    registration_close_at = case when p_copy ? 'registration_close_at'
+      then (p_copy->>'registration_close_at')::timestamptz else registration_close_at end,
+    max_registered_participants = case when p_copy ? 'max_registered_participants'
+      then (p_copy->>'max_registered_participants')::integer else max_registered_participants end,
+    waitlist_enabled = case when p_copy ? 'waitlist_enabled'
+      then (p_copy->>'waitlist_enabled')::boolean else waitlist_enabled end
   where id = p_event_id;
 
   if not found then
