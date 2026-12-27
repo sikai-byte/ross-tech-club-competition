@@ -91,49 +91,52 @@ export async function POST(request: Request) {
       );
     }
 
-    const { data: pendingInvite } = await adminSupabase
-      .from("judge_invitations")
-      .select("id, event_id, email, status, expires_at")
-      .eq("event_id", DEFAULT_EVENT_ID)
+    // Check active judge role first so an old expired pending invitation never blocks a returning active judge.
+    const { data: existingProfile } = await adminSupabase
+      .from("profiles")
+      .select("id")
       .eq("email", normalizedEmail)
-      .eq("status", "pending")
       .maybeSingle();
 
-    if (pendingInvite) {
-      judgeInvitation = {
-        id: pendingInvite.id,
-        eventId: pendingInvite.event_id,
-        email: pendingInvite.email,
-        status: pendingInvite.status,
-        expiresAt: pendingInvite.expires_at,
-      };
-    } else {
-      // Allow returning external judges who already accepted an invitation and still hold an active judge role.
-      const { data: existingProfile } = await adminSupabase
-        .from("profiles")
+    if (existingProfile) {
+      const { data: activeJudgeRole } = await adminSupabase
+        .from("role_assignments")
         .select("id")
-        .eq("email", normalizedEmail)
+        .eq("event_id", DEFAULT_EVENT_ID)
+        .eq("user_id", existingProfile.id)
+        .eq("role", "judge")
+        .is("revoked_at", null)
         .maybeSingle();
 
-      if (existingProfile) {
-        const { data: activeJudgeRole } = await adminSupabase
-          .from("role_assignments")
-          .select("id")
-          .eq("event_id", DEFAULT_EVENT_ID)
-          .eq("user_id", existingProfile.id)
-          .eq("role", "judge")
-          .is("revoked_at", null)
-          .maybeSingle();
+      if (activeJudgeRole) {
+        judgeInvitation = {
+          id: activeJudgeRole.id,
+          eventId: DEFAULT_EVENT_ID,
+          email: normalizedEmail,
+          status: "accepted",
+          expiresAt: new Date(now.getTime() + 3600 * 1000).toISOString(),
+        };
+      }
+    }
 
-        if (activeJudgeRole) {
-          judgeInvitation = {
-            id: activeJudgeRole.id,
-            eventId: DEFAULT_EVENT_ID,
-            email: normalizedEmail,
-            status: "accepted",
-            expiresAt: new Date(now.getTime() + 3600 * 1000).toISOString(),
-          };
-        }
+    if (!judgeInvitation) {
+      const { data: pendingInvite } = await adminSupabase
+        .from("judge_invitations")
+        .select("id, event_id, email, status, expires_at")
+        .eq("event_id", DEFAULT_EVENT_ID)
+        .eq("email", normalizedEmail)
+        .eq("status", "pending")
+        .gt("expires_at", now.toISOString())
+        .maybeSingle();
+
+      if (pendingInvite) {
+        judgeInvitation = {
+          id: pendingInvite.id,
+          eventId: pendingInvite.event_id,
+          email: pendingInvite.email,
+          status: pendingInvite.status,
+          expiresAt: pendingInvite.expires_at,
+        };
       }
     }
   }
