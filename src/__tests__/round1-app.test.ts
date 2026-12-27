@@ -16,7 +16,9 @@ const origin = "https://competition.example";
 const params = (role: string) => ({ params: Promise.resolve({ role }) });
 const get = (role: string) => GET(new Request(`${origin}/api/round1/${role}?id=${id}`), params(role));
 const post = (role: string, form: FormData, requestOrigin = origin) => POST(
-  new Request(`${origin}/api/round1/${role}`, { method: "POST", headers: { origin: requestOrigin }, body: form }),
+  new Request(`${origin}/api/round1/${role}`, {
+    method: "POST", headers: { origin: requestOrigin, "content-length": "1024" }, body: form,
+  }),
   params(role)
 );
 async function pdf(count: number) {
@@ -61,6 +63,30 @@ it("checks role and database download scope before signing only a matched object
   expect(mocks.sign).toHaveBeenCalledWith("opaque-object-key", 60, { download: "round1-white-paper.pdf" });
 });
 
+it("rejects missing or oversized lengths and ineligible participants before reading the body", async () => {
+  const form = new FormData();
+  form.set("action", "submit_paper");
+  const request = (length?: string) => {
+    const headers = new Headers({ origin });
+    if (length !== undefined) headers.set("content-length", length);
+    return new Request(`${origin}/api/round1/participant`, { method: "POST", headers, body: form });
+  };
+
+  const missing = request();
+  const oversized = request(String(4 * 1024 * 1024));
+  expect((await POST(missing, params("participant"))).status).toBe(411);
+  expect((await POST(oversized, params("participant"))).status).toBe(413);
+  expect(missing.bodyUsed || oversized.bodyUsed).toBe(false);
+  expect(mocks.rpc).not.toHaveBeenCalled();
+
+  mocks.rpc.mockResolvedValue({ data: { canSubmit: false } });
+  const nonCaptain = request("1024");
+  expect((await POST(nonCaptain, params("participant"))).status).toBe(403);
+  expect(nonCaptain.bodyUsed).toBe(false);
+  expect(mocks.rpc).toHaveBeenCalledWith("round1_read", expect.objectContaining({ p_user: actor, p_view: "participant" }));
+  expect(mocks.upload).not.toHaveBeenCalled();
+});
+
 it("validates actual PDF content, type, size and page count; ignores spoofed role and team fields", async () => {
   expect(await inspectPaper(new File(["%PDF-broken"], "fake.pdf", { type: "application/pdf" }))).toBeNull();
   expect(await inspectPaper(new File([await pdf(1)], "wrong.txt", { type: "text/plain" }))).toBeNull();
@@ -77,7 +103,8 @@ it("validates actual PDF content, type, size and page count; ignores spoofed rol
   expect((await post("judge", form)).status).toBe(400);
   expect(mocks.upload).not.toHaveBeenCalled();
   mocks.upload.mockResolvedValue({});
-  mocks.rpc.mockResolvedValue({ error: { code: "P0001", message: "The submission deadline has passed." } });
+  mocks.rpc.mockResolvedValueOnce({ data: { canSubmit: true } })
+    .mockResolvedValueOnce({ error: { code: "P0001", message: "The submission deadline has passed." } });
   expect((await post("participant", form)).status).toBe(409);
   expect(mocks.rpc).toHaveBeenCalledWith("round1_mutate", expect.objectContaining({
     p_user: actor, p_action: "submit_paper", p_input: { id: expect.any(String), pages: 1 },

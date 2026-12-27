@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { ROUND1_BUCKET, ROUND1_MAX_BYTES, summarizeReviews, type Deliberation } from "@/lib/round1/model";
+import { ROUND1_BUCKET, ROUND1_MAX_BYTES, summarizeReviews, type Deliberation, type ParticipantRound1 } from "@/lib/round1/model";
 import { inspectPaper } from "@/lib/round1/pdf";
 import { round1Access } from "@/lib/round1/server";
 
@@ -48,7 +48,16 @@ export async function POST(request: Request, { params }: Context) {
   if (!access.ok) return failure(access.status);
   if (request.headers.get("origin") !== new URL(request.url).origin) return failure(403);
   const { db, scope } = access;
-  if (Number(request.headers.get("content-length")) > ROUND1_MAX_BYTES + 64 * 1024) return failure(413, "This upload exceeds 3 MiB.");
+  const length = request.headers.get("content-length");
+  if (!length || !/^\d+$/.test(length)) return failure(411, "A valid Content-Length is required.");
+  if (Number(length) > ROUND1_MAX_BYTES + 64 * 1024) return failure(413, "This upload exceeds 3 MiB.");
+  if (role.data === "participant") {
+    const { data, error } = await db.rpc("round1_read", { ...scope, p_view: role.data });
+    if (error) return failure(503);
+    if (!(data as ParticipantRound1 | null)?.canSubmit) {
+      return failure(403, "Only the captain of a registered team can submit before the deadline.");
+    }
+  }
   const form = await request.formData().catch(() => null);
   const action = form?.get("action");
   if (!form || typeof action !== "string" || !actions[role.data].includes(action)) return failure(400, "Invalid action.");
