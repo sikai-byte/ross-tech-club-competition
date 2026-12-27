@@ -143,7 +143,7 @@ describe("organizer actions", () => {
 
 function fixture(): OrganizerSnapshot {
   const snapshot: OrganizerSnapshot = {
-    event: { registration_enabled: true, registration_close_at: null, max_registered_participants: 150 },
+    event: { registration_enabled: true, registration_open_at: null, registration_close_at: null, max_registered_participants: 150 },
     profiles: [],
     roles: [],
     teams: [
@@ -214,6 +214,15 @@ describe("counts, filters and exports", () => {
     expect(teams.find((t) => t.id === "registered")!.blockers).toEqual([]);
     expect(teams.find((t) => t.id === "pending")!.blockers).toEqual([]);
     expect(teams.find((t) => t.id === "forming")!.blockers).toHaveLength(1);
+  });
+
+  it("blocks teams awaiting registration until registration opens", () => {
+    const snapshot = fixture();
+    snapshot.event.registration_open_at = "2027-01-10T00:00:00Z";
+    const blockers = (now: string) =>
+      buildTeams(snapshot, new Date(now)).find((t) => t.id === "pending")!.blockers;
+    expect(blockers("2027-01-09T00:00:00Z")).toEqual(["Registration has not opened yet."]);
+    expect(blockers("2027-01-10T00:00:00Z")).toEqual([]);
   });
 
   it("exports only the required roster fields", () => {

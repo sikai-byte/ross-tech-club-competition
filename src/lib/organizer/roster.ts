@@ -128,6 +128,7 @@ export function buildTeams(snapshot: OrganizerSnapshot, now: Date = new Date()):
               activeAcceptedTeamCountInEvent: 1,
             })),
             registrationEnabled: event.registration_enabled,
+            registrationOpenAt: event.registration_open_at ? new Date(event.registration_open_at) : null,
             registrationCloseAt: event.registration_close_at
               ? new Date(event.registration_close_at)
               : null,

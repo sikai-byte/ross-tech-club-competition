@@ -3,6 +3,7 @@ const BLOCKER_LABELS: Record<string, string> = {
   undeclared_program: "a member has not declared a program",
   missing_agreement: "a member has not accepted the approved agreement",
   registration_closed: "registration is not open",
+  registration_not_open: "registration has not opened yet",
   deadline_passed: "the registration deadline has passed",
   capacity: "registration capacity would be exceeded",
   needs_review: "a member needs eligibility review",

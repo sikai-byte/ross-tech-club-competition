@@ -94,6 +94,7 @@ begin
         ('undeclared_program', false, v_undeclared > 0),
         ('missing_agreement', false, v_unaccepted > 0),
         ('registration_closed', true, not v_event.registration_enabled),
+        ('registration_not_open', true, coalesce(now() < v_event.registration_open_at, false)),
         ('deadline_passed', true, coalesce(now() > v_event.registration_close_at, false)),
         ('capacity', true, coalesce(v_registered + v_members > v_event.max_registered_participants, false)),
         ('needs_review', true, v_review > 0),

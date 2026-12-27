@@ -233,6 +233,7 @@ describe("team review and exceptions", () => {
     ["deadline_passed", "update events set registration_close_at = now() - interval '1 day'", ["mba", "mba", "mba", "mba"]],
     ["capacity", "update events set max_registered_participants = 3", ["mba", "mba", "mba", "mba"]],
     ["registration_closed", "update events set registration_enabled = false", ["mba", "mba", "mba", "mba"]],
+    ["registration_not_open", "update events set registration_open_at = now() + interval '1 day'", ["mba", "mba", "mba", "mba"]],
     ["composition", "select 1", ["mba", "one_year_masters", "one_year_masters", "one_year_masters"]],
     ["needs_review", "select 1", ["mba", "mba", "mba", "other_needs_review"]],
   ] as const)("requires an explicit override and reason for %s", async (code, setup, programs) => {

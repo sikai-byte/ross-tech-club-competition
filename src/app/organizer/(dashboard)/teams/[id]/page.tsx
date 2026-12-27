@@ -107,8 +107,8 @@ export default async function TeamPage({
               <label className="flex items-start gap-2 text-sm">
                 <input type="checkbox" name="override" className="mt-1" />
                 <span>
-                  Grant exception. Covers closed registration, deadline, capacity, program review and
-                  composition only.
+                  Grant exception. Covers closed or not yet open registration, deadline, capacity,
+                  program review and composition only.
                 </span>
               </label>
             )}

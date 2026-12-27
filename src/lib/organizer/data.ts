@@ -12,6 +12,7 @@ const PAGE_SIZE = 1000;
 
 export interface EventSettingsRow {
   registration_enabled: boolean;
+  registration_open_at: string | null;
   registration_close_at: string | null;
   max_registered_participants: number | null;
 }
@@ -88,7 +89,7 @@ export async function loadOrganizerSnapshot(
   const [event, profiles, roles, teams, memberships, invitations, acceptances] = await Promise.all([
     supabase
       .from("events")
-      .select("registration_enabled, registration_close_at, max_registered_participants")
+      .select("registration_enabled, registration_open_at, registration_close_at, max_registered_participants")
       .eq("id", eventId)
       .single(),
     fetchAll<ProfileRow>((from, to) =>
