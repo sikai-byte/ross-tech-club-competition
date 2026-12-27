@@ -1,0 +1,64 @@
+# Supabase local & auth configuration for Ross Tech Club Competition Platform (R0)
+# Never commit real secrets here. Reference environment variables with env(...).
+
+project_id = "ross-tech-club-competition"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+extra_search_path = ["public"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 15
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3000/auth/callback"]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+refresh_token_reuse_interval = 10
+# Passwordless 6-digit OTP only; public @umich.edu and invite-only judge checks are enforced server-side.
+enable_signup = true
+enable_anonymous_sign_ins = false
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = true
+# 6-digit single-use verification code, expires in 10 minutes (600 seconds)
+otp_length = 6
+otp_expiry = 600
+# Minimum 60-second cooldown between OTP resend requests
+max_frequency = "60s"
+
+[auth.email.smtp]
+# Custom SMTP via Resend (configure RESEND_SMTP_API_KEY and AUTH_FROM_EMAIL in environment)
+enabled = true
+host = "smtp.resend.com"
+port = 465
+user = "resend"
+pass = "env(RESEND_SMTP_API_KEY)"
+admin_email = "env(AUTH_FROM_EMAIL)"
+sender_name = "Ross Tech Club Competition"
+
+[auth.rate_limit]
+# Strict auth rate limits to protect against OTP abuse and brute-force guessing
+email_sent = 10
+token_verifications = 10
+sign_in_sign_ups = 20
+
+[auth.mfa]
+max_enrolled_factors = 5
+
+[auth.mfa.totp]
+# Authenticator-app MFA required for organizers (enforced server-side & in RLS via aal2)
+enroll_enabled = true
+verify_enabled = true
+
+[auth.mfa.phone]
+enroll_enabled = false
+verify_enabled = false
