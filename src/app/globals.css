@@ -17,6 +17,10 @@
 
   --color-ink: #0f1c2e;
   --color-ink-muted: #4b5d73;
+
+  --font-display: "Plus Jakarta Sans Variable";
+  --font-sans: "Inter Variable";
+  --font-mono: "JetBrains Mono Variable";
 }
 
 @layer base {
