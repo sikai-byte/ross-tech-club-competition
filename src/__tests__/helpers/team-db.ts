@@ -4,7 +4,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "fs";
 import { createServer } from "net";
 import { tmpdir } from "os";
 import path from "path";
-import { Pool } from "pg";
+import { Pool, type PoolClient } from "pg";
 import type { ProgramCategory, RoleType } from "@/lib/domain/types";
 
 export const EVENT_ID = "20270000-0000-4000-8000-000000000001";
@@ -81,11 +81,9 @@ export async function startTeamDatabase() {
     return (await pool.query(query, params)).rows as T[];
   }
 
-  /** Runs one statement as PostgREST would for this signed-in user (RLS applies). */
-  async function as<T = Record<string, unknown>>(
+  async function transactionAs<T>(
     user: Student | null,
-    query: string,
-    params: unknown[] = [],
+    run: (client: PoolClient) => Promise<T>,
     service = false,
   ) {
     const client = await pool.connect();
@@ -102,15 +100,25 @@ export async function startTeamDatabase() {
             })
           : service ? '{"role":"service_role"}' : "",
       ]);
-      const result = await client.query(query, params);
+      const result = await run(client);
       await client.query("commit");
-      return result.rows as T[];
+      return result;
     } catch (error) {
       await client.query("rollback");
       throw error;
     } finally {
       client.release();
     }
+  }
+
+  /** Runs one statement as PostgREST would for this signed-in user (RLS applies). */
+  async function as<T = Record<string, unknown>>(
+    user: Student | null,
+    query: string,
+    params: unknown[] = [],
+    service = false,
+  ) {
+    return transactionAs(user, async (client) => (await client.query(query, params)).rows as T[], service);
   }
 
   async function rpc<T = unknown>(user: Student | null, fn: string, ...args: unknown[]) {
@@ -230,7 +238,7 @@ export async function startTeamDatabase() {
     rmSync(dir, { recursive: true, force: true });
   }
 
-  return { sql, as, rpc, serviceRpc, reset, student, accept, invite, team, teamRow, stop };
+  return { sql, as, transactionAs, rpc, serviceRpc, reset, student, accept, invite, team, teamRow, stop };
 }
 
 export type TeamDatabase = Awaited<ReturnType<typeof startTeamDatabase>>;

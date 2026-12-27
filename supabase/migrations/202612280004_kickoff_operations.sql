@@ -232,6 +232,7 @@ declare
 begin
   perform public.kickoff_require_organizer(p_event, p_user, p_aal);
   perform public.tr_lock_event(p_event);
+  perform public.kickoff_require_organizer(p_event, p_user, p_aal);
   if not exists (select 1 from public.events where id = p_event) then
     raise exception 'Competition event not found.';
   end if;

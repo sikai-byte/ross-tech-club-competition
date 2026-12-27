@@ -41,6 +41,30 @@ async function team(confirm = true) {
 }
 
 describe("kickoff permissions and releases on PostgreSQL", () => {
+  it("rejects a queued kickoff mutation when organizer access is revoked before it acquires the event lock", async () => {
+    const revoker = await db.student({ role: "organizer", aal: "aal2" });
+    let queued: Promise<unknown> | undefined;
+    await db.transactionAs(revoker, async (client) => {
+      await client.query("select public.organizer_revoke_access($1, $2, $3)", [
+        EVENT_ID, organizer.id, "End organizer access",
+      ]);
+      const { rows: [revoking] } = await client.query<{ pid: number }>("select pg_backend_pid() as pid");
+      queued = mutate("lock", { reason: "Kickoff roster freeze" }).then(() => null, (error: unknown) => error);
+      await expect.poll(async () => {
+        const [row] = await db.sql<{ waiting: boolean }>(`select exists (
+          select 1 from pg_stat_activity where wait_event_type = 'Lock'
+            and $1::integer = any(pg_blocking_pids(pid))
+            and query like 'select public.kickoff_mutate(%'
+        ) as waiting`, [revoking!.pid]);
+        return row?.waiting;
+      }).toBe(true);
+    });
+    expect(await queued).toMatchObject({ code: "42501", message: expect.stringContaining("MFA is required") });
+    expect(await db.sql("select kickoff_locked_at from public.events where id = $1", [EVENT_ID]))
+      .toEqual([{ kickoff_locked_at: null }]);
+    expect(await db.sql("select 1 from public.audit_events where action = 'kickoff.lock'")).toEqual([]);
+  });
+
   it("blocks direct tables and RPCs, even for an MFA organizer, while independently checking role and MFA behind the server", async () => {
     const student = await db.student();
     const aal1 = { ...organizer, aal: "aal1" } as const;
