@@ -101,7 +101,10 @@ it("allows judging to open after a team with an expired assignment withdraws", a
   await db.sql("update public.round1_assignments set due_at = now() - interval '1 second'");
   await expect(mutate("open")).rejects.toThrow(/future assignment due dates/);
   await db.rpc(organizer, "organizer_withdraw_team", team.id, "Team withdrew");
-  await expect(mutate("open")).resolves.toBeNull();
+  await mutate("open");
+  await expect(read<Deliberation>("organizer")).resolves.toMatchObject({
+    settings: { opened_at: expect.any(String) },
+  });
   await expect(read("judge", judge)).resolves.toEqual([]);
 });
 
