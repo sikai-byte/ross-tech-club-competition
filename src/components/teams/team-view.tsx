@@ -21,14 +21,17 @@ import {
   withdrawTeam,
 } from "@/lib/teams/actions";
 import { formatEasternTime, formatProgram } from "@/lib/teams/status";
+import { participantProgram, type KickoffTeam } from "@/lib/kickoff/model";
 import type { MyTeam, TeamWorkspace } from "@/lib/teams/types";
 
 export function TeamView({
   workspace,
   directory,
+  confirmedRoster,
 }: {
   workspace: TeamWorkspace;
   directory: boolean;
+  confirmedRoster?: KickoffTeam["members"];
 }) {
   const { team, registration, invitations } = workspace;
 
@@ -85,12 +88,17 @@ export function TeamView({
       )}
 
       <CreateTeamForm teamId={team?.id ?? null} closed={registration.closed} directory={directory} />
-      {team && <TeamDetails workspace={workspace} team={team} />}
+      {team && <TeamDetails workspace={workspace} team={team}
+        programLabels={confirmedRoster && new Map(confirmedRoster.map((member) => [member.id, participantProgram(member)]))} />}
     </div>
   );
 }
 
-function TeamDetails({ workspace, team }: { workspace: TeamWorkspace; team: MyTeam }) {
+function TeamDetails({ workspace, team, programLabels }: {
+  workspace: TeamWorkspace;
+  team: MyTeam;
+  programLabels?: Map<string, string>;
+}) {
   const { registration, userId } = workspace;
   const fields = { teamId: team.id };
   const forming = team.status === "forming";
@@ -110,7 +118,7 @@ function TeamDetails({ workspace, team }: { workspace: TeamWorkspace; team: MyTe
                 </p>
                 <p className="text-xs text-ink-muted">
                   {member.role === "captain" ? "Captain" : "Member"} ·{" "}
-                  {formatProgram(member.program)} ·{" "}
+                  {programLabels?.get(member.userId) ?? formatProgram(member.program)} ·{" "}
                   {member.agreementAccepted ? "Agreement accepted" : "Agreement not accepted"}
                 </p>
               </div>

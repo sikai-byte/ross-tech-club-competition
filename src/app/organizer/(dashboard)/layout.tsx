@@ -1,4 +1,5 @@
 import { OrganizerNav } from "@/components/organizer/nav";
+import { getFeatureFlags } from "@/lib/config/feature-flags";
 import { requireOrganizer } from "@/lib/organizer/guard";
 
 // Per-user and authorization-gated: never prerender, even when built without Supabase env vars.
@@ -17,7 +18,7 @@ export default async function OrganizerLayout({ children }: { children: React.Re
             </p>
             <p className="break-all text-xs text-white/80">{ctx.email}</p>
           </div>
-          <OrganizerNav />
+          <OrganizerNav kickoff={getFeatureFlags().participantResourcesEnabled} />
         </div>
       </header>
       <main id="main-content" className="mx-auto max-w-6xl px-4 py-8 sm:px-6">

@@ -85,12 +85,13 @@ export async function startTeamDatabase() {
   async function as<T = Record<string, unknown>>(
     user: Student | null,
     query: string,
-    params: unknown[] = []
+    params: unknown[] = [],
+    service = false,
   ) {
     const client = await pool.connect();
     try {
       await client.query("begin");
-      await client.query(`set local role ${user ? "authenticated" : "anon"}`);
+      await client.query(`set local role ${service ? "service_role" : user ? "authenticated" : "anon"}`);
       await client.query("select set_config('request.jwt.claims', $1, true)", [
         user
           ? JSON.stringify({
@@ -99,7 +100,7 @@ export async function startTeamDatabase() {
               aal: user.aal,
               role: "authenticated",
             })
-          : "",
+          : service ? '{"role":"service_role"}' : "",
       ]);
       const result = await client.query(query, params);
       await client.query("commit");
@@ -119,6 +120,12 @@ export async function startTeamDatabase() {
       `select public.${fn}(${placeholders}) as result`,
       args
     );
+    return row!.result;
+  }
+
+  async function serviceRpc<T = unknown>(fn: string, ...args: unknown[]) {
+    const placeholders = args.map((_, i) => `$${i + 1}`).join(", ");
+    const [row] = await as<{ result: T }>(null, `select public.${fn}(${placeholders}) as result`, args, true);
     return row!.result;
   }
 
@@ -223,7 +230,7 @@ export async function startTeamDatabase() {
     rmSync(dir, { recursive: true, force: true });
   }
 
-  return { sql, as, rpc, reset, student, accept, invite, team, teamRow, stop };
+  return { sql, as, rpc, serviceRpc, reset, student, accept, invite, team, teamRow, stop };
 }
 
 export type TeamDatabase = Awaited<ReturnType<typeof startTeamDatabase>>;

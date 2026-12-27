@@ -67,6 +67,9 @@ export default async function DashboardPage() {
           <p className="mt-2 text-sm leading-relaxed text-ink-muted">
             Your team registers for the competition here. A MaizePages RSVP is separate and does not register your team.
           </p>
+          {getFeatureFlags().participantResourcesEnabled && participant && (
+            <Link href="/resources" className={`mt-3 inline-block text-sm ${link}`}>Open kickoff resources and team workspace</Link>
+          )}
         </section>
 
         <section className={card}>

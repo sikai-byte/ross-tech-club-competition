@@ -75,6 +75,9 @@ export function SiteHeader({ features, signedIn, canEditContent, fullBleed }: Si
           <Link href="/demo" onClick={() => setMenuOpen(false)} className={navLink}>
             Demo
           </Link>
+          {features.participantResourcesEnabled && (
+            <Link href="/resources" onClick={() => setMenuOpen(false)} className={navLink}>Resources</Link>
+          )}
           {signedIn && (
             <>
               <Link href="/profile" onClick={() => setMenuOpen(false)} className={navLink}>

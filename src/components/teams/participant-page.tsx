@@ -17,7 +17,7 @@ export async function loadParticipantWorkspace(flag: keyof FeatureFlags) {
   if (!ctx || !supabase) redirect("/auth/sign-in");
 
   const { data } = await supabase.rpc("get_team_workspace", { p_event_id: DEFAULT_EVENT_ID });
-  return { supabase, workspace: data as TeamWorkspace | null };
+  return { ctx, supabase, workspace: data as TeamWorkspace | null };
 }
 
 export async function ParticipantPage({

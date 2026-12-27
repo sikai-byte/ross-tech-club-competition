@@ -48,7 +48,7 @@ Documented in `.env.example` (never commit real secrets):
 | `AUTH_FROM_EMAIL` | Supabase Auth SMTP | Verified sender email address in Resend (e.g., `noreply@<club-domain>`) |
 | `NEXT_PUBLIC_FEATURE_REGISTRATION` | Client & Server | Enables R1 registration & OTP sign-in (default `false` in R0) |
 | `NEXT_PUBLIC_FEATURE_TEAM_DISCOVERY` | Client & Server | Enables R1 teammate directory (default `false`) |
-| `NEXT_PUBLIC_FEATURE_RESOURCES` | Client & Server | Enables R2 case/dataset workspace (default `false`) |
+| `NEXT_PUBLIC_FEATURE_RESOURCES` | Client & Server | Enables R2 kickoff operations and participant resources (default `false`) |
 | `NEXT_PUBLIC_FEATURE_ROUND1_SUBMISSIONS` | Client & Server | Enables R3 PDF white-paper submissions (default `false`) |
 | `NEXT_PUBLIC_FEATURE_FINALS` | Client & Server | Enables R4 finalist links & live finals scoring (default `false`) |
 
@@ -90,6 +90,31 @@ changes, including deadline and sponsor edits, are recorded in the audit log.
 - Create the first organizer's `role_assignments` row with the service role. Later organizer grants and revocations happen on `/organizer/access`; RLS blocks direct writes to organizer roles.
 - Team status changes, exceptions, invitation revocations and exports are written to `audit_events`, as are changes to the event's registration settings.
 - The roster CSV holds name, verified email, program, team number and status. The Cognition provisioning list holds only name and email of registered participants; do not share it without approval and notice to participants.
+
+## Kickoff Operations (R2)
+
+After applying the kickoff migration in a non-production environment, set
+`NEXT_PUBLIC_FEATURE_RESOURCES=true` and provide the existing server-only `SUPABASE_SERVICE_ROLE_KEY`.
+The usual participant and organizer sign-in requirements still apply. No R2 data or actions are
+exposed while the flag is off.
+
+- Open `/organizer/kickoff` with organizer MFA. The event registration lock is persistent: it
+  closes participant registration and roster changes and locks confirmed teams without promoting
+  incomplete teams. Existing audited organizer review tools handle exceptions; return here to lock
+  any additional confirmed teams. Disabling the flag does not undo a lock.
+- Upload a new version of the case packet, rubric, schema, sample dataset, or full dataset (3 MiB
+  per file). Use synthetic data only, select an audience, and publish a draft immediately or
+  approve a scheduled release in Eastern Time. The sample and full datasets have independent
+  release controls; the full dataset cannot be public. Archive a version to remove access. For
+  finalist-only materials, grant access to confirmed teams from the approved finalist list.
+- `/resources` lists released materials and version announcements by audience. Confirmed teams
+  also see the accepted roster, next approved dated milestone, and organizer-edited Devin access
+  instructions, acceptable use, and office hours after the organizer publishes or schedules
+  the **Access Devin** draft. The same section appears on `/team`. Organizers track individual
+  provisioning statuses manually, and participants see only their own status after release.
+  Cognition provisions access and credits manually.
+- Files are kept alongside their version records in private PostgreSQL storage and served as
+  uncached attachments only after a live release and audience check.
 
 ## Preview Deployment Instructions (Vercel)
 
