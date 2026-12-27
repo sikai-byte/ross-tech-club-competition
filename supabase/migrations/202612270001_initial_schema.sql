@@ -419,3 +419,44 @@ begin
     execute 'revoke execute on function public.hook_before_user_created(jsonb) from authenticated, anon, public';
   end if;
 end $$;
+
+-- Atomically claims a pending, unexpired judge invitation and grants/reactivates the judge role
+-- in a single transaction so partial failures cannot strand an accepted invitation without a role.
+create or replace function public.accept_judge_invitation(
+  p_event_id uuid,
+  p_user_id uuid,
+  p_email text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_invite_id uuid;
+  v_now timestamptz := now();
+begin
+  update public.judge_invitations
+     set status = 'accepted',
+         accepted_by = p_user_id,
+         accepted_at = v_now
+   where event_id = p_event_id
+     and email = lower(trim(p_email))::citext
+     and status = 'pending'
+     and expires_at > v_now
+  returning id into v_invite_id;
+
+  if v_invite_id is null then
+    return false;
+  end if;
+
+  insert into public.role_assignments (event_id, user_id, role, granted_at, revoked_at)
+  values (p_event_id, p_user_id, 'judge', v_now, null)
+  on conflict (event_id, user_id, role)
+  do update set granted_at = v_now, revoked_at = null;
+
+  return true;
+end;
+$$;
+
+revoke execute on function public.accept_judge_invitation(uuid, uuid, text) from authenticated, anon, public;

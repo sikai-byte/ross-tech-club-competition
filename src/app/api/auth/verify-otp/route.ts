@@ -91,48 +91,20 @@ export async function POST(request: Request) {
       .is("revoked_at", null);
 
     if (!existingRoles || existingRoles.length === 0) {
-      const nowIso = new Date().toISOString();
       if (isUmichEmail(email)) {
+        // Use ignoreDuplicates so a previously revoked participant is never reactivated on sign-in.
         await adminSupabase.from("role_assignments").upsert(
-          {
-            event_id: DEFAULT_EVENT_ID,
-            user_id: userId,
-            role: "participant",
-            granted_at: nowIso,
-            revoked_at: null,
-          },
-          { onConflict: "event_id,user_id,role" }
+          { event_id: DEFAULT_EVENT_ID, user_id: userId, role: "participant" },
+          { onConflict: "event_id,user_id,role", ignoreDuplicates: true }
         );
       } else {
-        // Atomically claim the pending, unexpired invitation using exact citext equality
-        // so concurrent organizer revocation cannot be overwritten and wildcard emails cannot match.
-        const { data: claimedInvite } = await adminSupabase
-          .from("judge_invitations")
-          .update({
-            status: "accepted",
-            accepted_by: userId,
-            accepted_at: nowIso,
-          })
-          .eq("event_id", DEFAULT_EVENT_ID)
-          .eq("email", email)
-          .eq("status", "pending")
-          .gt("expires_at", nowIso)
-          .select("id")
-          .maybeSingle();
-
-        if (claimedInvite) {
-          // Clear revoked_at so replacement invitations reactivate a previously revoked judge.
-          await adminSupabase.from("role_assignments").upsert(
-            {
-              event_id: DEFAULT_EVENT_ID,
-              user_id: userId,
-              role: "judge",
-              granted_at: nowIso,
-              revoked_at: null,
-            },
-            { onConflict: "event_id,user_id,role" }
-          );
-        }
+        // Atomically claim the pending unexpired invitation and grant/reactivate the judge role
+        // inside one database transaction.
+        await adminSupabase.rpc("accept_judge_invitation", {
+          p_event_id: DEFAULT_EVENT_ID,
+          p_user_id: userId,
+          p_email: email,
+        });
       }
     }
   }
