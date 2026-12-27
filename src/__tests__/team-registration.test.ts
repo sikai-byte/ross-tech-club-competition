@@ -796,4 +796,15 @@ describe("P0.3 team finder and privacy", () => {
     await db.rpc(team.captain, "request_registration", team.id);
     await expect(change(team.others[1]!)).rejects.toThrow(/cannot change/);
   });
+
+  it("allows a member with a locked legacy program to update their bio", async () => {
+    const team = await db.team(["mba", "mba", "mba", "other_needs_review"]);
+    const student = team.others[2]!;
+    await db.rpc(await organizer(), "organizer_override_registration", team.id, "Approved by committee");
+    await expect(db.as(student, "update public.profiles set program_category = 'mba' where id = $1", [student.id]))
+      .rejects.toThrow(/cannot change/);
+    const rows = await db.as(student, `update public.profiles set bio = 'Updated bio'
+      where id = $1 returning program_category, bio`, [student.id]);
+    expect(rows).toEqual([{ program_category: "other_needs_review", bio: "Updated bio" }]);
+  });
 });

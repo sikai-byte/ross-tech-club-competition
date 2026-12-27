@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { CV_MAX_BYTES } from "@/lib/config/cv";
-import { profileUpdateSchema } from "@/lib/domain/profile";
+import { profileEditSchema, profileUpdateSchema } from "@/lib/domain/profile";
 import { MBA_PROGRAM_CATEGORIES, matchesMastersProgram, PROGRAM_CATEGORY_LABELS, ROSS_MASTERS_PROGRAMS } from "@/lib/domain/programs";
 import type { UserProfile } from "@/lib/domain/types";
 
@@ -28,18 +28,21 @@ export function ProfileForm({ profile, onboarding, synthetic }: {
   const [cvBusy, setCvBusy] = useState(false);
   const [cvError, setCvError] = useState("");
   const blank = onboarding && synthetic;
+  const savedMasters = profile.programCategory === "one_year_masters"
+    ? ROSS_MASTERS_PROGRAMS.find((name) => matchesMastersProgram(name, profile.programDetail?.trim() ?? null))
+    : undefined;
+  const canKeepLegacyProgram = !onboarding && !!profile.onboardingCompletedAt &&
+    (profile.programCategory === "other_needs_review" || (profile.programCategory === "one_year_masters" && !savedMasters));
   const [programDetail, setProgramDetail] = useState(blank ? "" : profile.programDetail ?? "");
   const [degreeProgram, setDegreeProgram] = useState(() => {
     if (blank) return "";
-    if (profile.programCategory === "one_year_masters") {
-      return ROSS_MASTERS_PROGRAMS.find((name) => matchesMastersProgram(name, profile.programDetail?.trim() ?? null)) ?? "";
-    }
-    return MBA_PROGRAM_CATEGORIES.find((category) => category === profile.programCategory) ?? "";
+    return savedMasters ?? MBA_PROGRAM_CATEGORIES.find((category) => category === profile.programCategory) ?? "";
   });
   const namedMasters = ROSS_MASTERS_PROGRAMS.includes(degreeProgram);
+  const keepingLegacyProgram = canKeepLegacyProgram && degreeProgram === "";
 
   function changeDegreeProgram(next: string) {
-    if (next !== degreeProgram && namedMasters && matchesMastersProgram(degreeProgram, programDetail.trim())) {
+    if (next !== degreeProgram && (keepingLegacyProgram || (namedMasters && matchesMastersProgram(degreeProgram, programDetail.trim())))) {
       setProgramDetail("");
     }
     setDegreeProgram(next);
@@ -82,10 +85,12 @@ export function ProfileForm({ profile, onboarding, synthetic }: {
       return;
     }
     const graduationYear = form.get("graduationYear");
-    const parsed = profileUpdateSchema.safeParse({
+    const parsed = (keepingLegacyProgram ? profileEditSchema : profileUpdateSchema).safeParse({
       fullName: form.get("fullName"),
-      programCategory: namedMasters ? "one_year_masters" : degreeProgram,
-      programDetail: namedMasters ? degreeProgram : form.get("programDetail"),
+      ...(!keepingLegacyProgram && {
+        programCategory: namedMasters ? "one_year_masters" : degreeProgram,
+        programDetail: namedMasters ? degreeProgram : form.get("programDetail"),
+      }),
       graduationYear: graduationYear ? Number(graduationYear) : null,
       priorIndustry: form.get("priorIndustry"),
       targetIndustry: form.get("targetIndustry"),
@@ -169,10 +174,12 @@ export function ProfileForm({ profile, onboarding, synthetic }: {
           </div>
           <div>
             <label htmlFor="programCategory" className={labelClass}>Degree program</label>
-            <select id="programCategory" name="programCategory" required
+            <select id="programCategory" name="programCategory" required={!canKeepLegacyProgram}
               value={degreeProgram} onChange={(event) => changeDegreeProgram(event.target.value)}
               className={fieldClass} {...fieldFeedback("programCategory")}>
-              <option value="" disabled>Select your degree program</option>
+              <option value="" disabled={!canKeepLegacyProgram}>
+                {canKeepLegacyProgram ? "Keep current degree program" : "Select your degree program"}
+              </option>
               {MBA_PROGRAM_CATEGORIES.map((category) => (
                 <option key={category} value={category}>{PROGRAM_CATEGORY_LABELS[category]}</option>
               ))}
@@ -183,7 +190,7 @@ export function ProfileForm({ profile, onboarding, synthetic }: {
             {fieldError("programCategory")}
           </div>
         </div>
-        <div hidden={namedMasters}>
+        <div hidden={namedMasters || keepingLegacyProgram}>
           <label htmlFor="programDetail" className={labelClass}>Program detail <span className="font-normal">(optional)</span></label>
           <input id="programDetail" name="programDetail" maxLength={120} placeholder="e.g. Full-time MBA"
             value={programDetail} onChange={(event) => setProgramDetail(event.target.value)}

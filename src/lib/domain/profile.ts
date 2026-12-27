@@ -6,7 +6,7 @@ import type { ProgramCategory, TeamStatus, UserProfile } from "@/lib/domain/type
 
 const tags = z.array(z.string().trim().min(1).max(50)).max(15);
 
-export const profileUpdateSchema = z.object({
+const profileFields = z.object({
   fullName: z.string().trim().min(2).max(120),
   programCategory: z.enum([...MBA_PROGRAM_CATEGORIES, "one_year_masters"]),
   programDetail: z.string().trim().max(120).optional(),
@@ -18,10 +18,27 @@ export const profileUpdateSchema = z.object({
   skills: tags,
   interests: tags,
   discoverableOptIn: z.boolean(),
-}).strict().refine(
-  ({ programCategory, programDetail }) => programCategory !== "one_year_masters" ||
-    ROSS_MASTERS_PROGRAMS.some((name) => matchesMastersProgram(name, programDetail ?? null)),
+}).strict();
+
+function hasListedMastersProgram({ programCategory, programDetail }: {
+  programCategory?: ProgramCategory;
+  programDetail?: string;
+}) {
+  return programCategory !== "one_year_masters" ||
+    ROSS_MASTERS_PROGRAMS.some((name) => matchesMastersProgram(name, programDetail ?? null));
+}
+
+export const profileUpdateSchema = profileFields.refine(
+  hasListedMastersProgram,
   { path: ["programCategory"], message: "Select a listed Ross one-year master's program." },
+);
+
+export const profileEditSchema = profileFields.partial({ programCategory: true }).refine(
+  hasListedMastersProgram,
+  { path: ["programCategory"], message: "Select a listed Ross one-year master's program." },
+).refine(
+  ({ programCategory, programDetail }) => programCategory !== undefined || programDetail === undefined,
+  { path: ["programCategory"], message: "Select a degree program to change its details." },
 );
 
 export function getProgramCategoryLabel(category: ProgramCategory | null) {

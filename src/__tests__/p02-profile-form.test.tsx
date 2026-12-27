@@ -83,9 +83,19 @@ describe("degree program selection", () => {
   it.each([
     { programCategory: "other_needs_review", programDetail: null },
     { programCategory: "one_year_masters", programDetail: "Unlisted degree" },
-  ] as const)("asks a legacy %s profile to pick a listed program", (legacy) => {
+  ] as const)("saves unrelated edits without changing the legacy declaration %o", async (legacy) => {
+    const fetch = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal("fetch", fetch);
     render(<ProfileForm profile={{ ...profile, ...legacy }} />);
     expect((screen.getByLabelText("Degree program") as HTMLSelectElement).value).toBe("");
+    expect(screen.getByRole("option", { name: "Keep current degree program" })).toBeDefined();
+    fireEvent.change(screen.getByLabelText("Short bio"), { target: { value: "Updated bio" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
+    await screen.findByRole("status");
+    const body = JSON.parse(fetch.mock.calls[0]?.[1].body);
+    expect(body).toMatchObject({ bio: "Updated bio" });
+    expect(body).not.toHaveProperty("programCategory");
+    expect(body).not.toHaveProperty("programDetail");
   });
 
   it("keeps custom detail when trying a named option and switching back", () => {
