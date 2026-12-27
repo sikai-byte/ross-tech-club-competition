@@ -36,6 +36,11 @@ export default async function DashboardPage() {
     <ParticipantPage user={ctx} event={event} eyebrow="Participant workspace" title="Your dashboard"
       description={profile?.fullName ? `Welcome, ${profile.fullName}. Track your competition progress and see what comes next.`
         : "Track your competition progress and see what comes next."}>
+      {ctx.roles.includes("organizer") && (
+        <p className="mb-5">
+          <Link href="/organizer" className={`text-sm ${link}`}>Open the organizer dashboard</Link>
+        </p>
+      )}
       <section className="mb-5 rounded-xl border-l-4 border-ross-maize bg-ross-navy p-5 text-white sm:p-6">
         <h2 className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-ross-maize">Next action</h2>
         <p className="text-lg font-semibold">{nextAction}</p>

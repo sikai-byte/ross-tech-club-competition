@@ -50,6 +50,7 @@ describe.each([
     expect(markup).toContain('href="mailto:organizer@example.com"');
     expect(markup).toContain('href="https://maizepages.umich.edu/event/123"');
     expect(markup).not.toContain(`mailto:${APPROVED_EVENT_DEFAULTS.contactEmails[0]}`);
+    expect(markup).not.toContain('href="/organizer"');
   });
 
   it("leaves the page available without displaying unpublished event details", async () => {
@@ -78,4 +79,12 @@ it("redirects an authenticated sign-in visitor before loading the footer", async
   auth.mockResolvedValue({ email: "participant@example.com" });
   await expect(SignInPage()).rejects.toThrow("NEXT_REDIRECT");
   expect(publicContent).not.toHaveBeenCalled();
+});
+
+it("keeps the organizer dashboard link on the individual dashboard", async () => {
+  auth.mockResolvedValue({ email: "organizer@example.com", roles: ["organizer"], mfaLevel: "aal1" });
+  publicContent.mockResolvedValue(null);
+  const markup = renderToStaticMarkup(await DashboardPage());
+  expect(markup).toContain('href="/organizer"');
+  expect(markup).toContain("Next action");
 });

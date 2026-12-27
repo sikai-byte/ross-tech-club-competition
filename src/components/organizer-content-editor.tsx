@@ -251,9 +251,14 @@ export function OrganizerContentEditor({ initialContent, preview }: {
             <h1 className="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">Public content editor</h1>
             <p className="mt-2 max-w-lg text-sm text-slate-200">Manage competition details and decide what appears on the public site.</p>
           </div>
-          <Link href="/" className="inline-flex h-fit items-center gap-2 rounded-md border border-white/40 px-4 py-2 text-sm font-semibold hover:bg-white/10">
-            View public site <ArrowUpRight size={16} aria-hidden="true" />
-          </Link>
+          <div className="flex h-fit flex-wrap gap-2">
+            <Link href="/organizer" className="inline-flex items-center rounded-md border border-white/40 px-4 py-2 text-sm font-semibold hover:bg-white/10">
+              Organizer dashboard
+            </Link>
+            <Link href="/" className="inline-flex items-center gap-2 rounded-md border border-white/40 px-4 py-2 text-sm font-semibold hover:bg-white/10">
+              View public site <ArrowUpRight size={16} aria-hidden="true" />
+            </Link>
+          </div>
         </div>
       </header>
 

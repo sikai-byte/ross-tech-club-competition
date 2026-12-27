@@ -59,7 +59,8 @@ Documented in `.env.example` (never commit real secrets):
    - `supabase/migrations/202612270001_initial_schema.sql`
    - `supabase/migrations/202612270002_rls_policies.sql`
    - `supabase/migrations/202612270003_public_content_faqs.sql`
-   - `supabase/migrations/202612270004_profile_experience.sql`
+   - `supabase/migrations/202612270040_organizer_dashboard.sql`
+   - `supabase/migrations/202612270041_profile_experience.sql`
 3. For **local/staging development only**, optionally load `supabase/seed.sql` (synthetic data only; never run in production).
 4. Configure **Supabase Auth** to match `supabase/config.toml`:
    - Passwordless 6-digit email OTP (`otp_length = 6`, `otp_expiry = 600` seconds, `max_frequency = 60s`).
@@ -80,6 +81,14 @@ and waitlist. For milestones, sponsors, FAQs and announcements, **Publish** make
 entry eligible for display; **Save draft** or **Archive** hides it. Only public-audience
 announcements appear on the public site. Add official MaizePages URLs once confirmed. Publishing
 changes, including deadline and sponsor edits, are recorded in the audit log.
+
+## Organizer Dashboard
+
+`/organizer` provides overview counts, roster and team review, a registered teams tab (registered and locked teams only), private CSV exports, organizer access management and the audit log. It requires an active `organizer` role and an `aal2` session; organizers set up or enter their authenticator code at `/organizer/mfa`. Sign-in currently requires `NEXT_PUBLIC_FEATURE_REGISTRATION=true`.
+
+- Create the first organizer's `role_assignments` row with the service role. Later organizer grants and revocations happen on `/organizer/access`; RLS blocks direct writes to organizer roles.
+- Team status changes, exceptions, invitation revocations and exports are written to `audit_events`, as are changes to the event's registration settings.
+- The roster CSV holds name, verified email, program, team number and status. The Cognition provisioning list holds only name and email of registered participants; do not share it without approval and notice to participants.
 
 ## Preview Deployment Instructions (Vercel)
 
@@ -105,6 +114,7 @@ changes, including deadline and sponsor edits, are recorded in the audit log.
 - **Team eligibility tests** (`src/__tests__/eligibility.test.ts`): valid 4-MBA team, valid 2-MBA/2-master's team, invalid 1-MBA/3-master's team, 3-person incomplete team, duplicate membership, missing binding agreement, capacity reached, deadline cutoff, and organizer override.
 - **Public content & feature-flag tests** (`src/__tests__/event-defaults.test.ts`): R1+ flags off by default, approved milestones/sponsors only, no unapproved title sponsor.
 - **Schema & RLS static checks** (`src/__tests__/migrations-rls.test.ts`): every table has `ENABLE` + `FORCE ROW LEVEL SECURITY`, `aal2` MFA check present, capacity/uniqueness/append-only triggers present, `supabase/config.toml` OTP/SMTP/MFA settings verified.
+- **Organizer authorization tests** (`src/__tests__/organizer-db.test.ts`, `src/__tests__/organizer-app.test.ts`): organizer `aal2` enforcement in the database functions (run against in-process PostgreSQL via PGlite), server actions, pages and export route; exceptions, audit entries, counts, filters and CSV contents.
 
 ### Integration & E2E Plan (R1+ with Staging Supabase)
 - Run RLS integration tests against a live Supabase instance using independent synthetic JWTs (anonymous, student A, student B, captain, judge, organizer `aal1`, organizer `aal2`) to verify direct REST/PostgREST calls cannot bypass policies.
