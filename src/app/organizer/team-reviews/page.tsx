@@ -6,6 +6,7 @@ import { buttonClass, Card, inputClass, secondaryButtonClass } from "@/component
 import { requireEventRole } from "@/lib/auth/session";
 import { APPROVED_EVENT_DEFAULTS, DEFAULT_EVENT_ID } from "@/lib/config/event-defaults";
 import { getFeatureFlags } from "@/lib/config/feature-flags";
+import { getPublicEventContent } from "@/lib/content/public-content";
 import { formatTeamNumber } from "@/lib/domain/eligibility";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { organizerTeamAction } from "@/lib/teams/actions";
@@ -23,10 +24,20 @@ export default async function TeamReviewsPage() {
     ? (((await supabase.rpc("organizer_list_teams", { p_event_id: DEFAULT_EVENT_ID })).data ??
         []) as OrganizerTeam[])
     : [];
+  let event;
+  try {
+    event = (await getPublicEventContent())?.event;
+  } catch {
+    event = APPROVED_EVENT_DEFAULTS;
+  }
 
   return (
     <div className="flex min-h-screen flex-col">
-      <SiteHeader features={getFeatureFlags()} />
+      <SiteHeader
+        features={getFeatureFlags()}
+        signedIn={decision.allowed}
+        canEditContent={decision.allowed}
+      />
       <main id="main-content" className="mx-auto w-full max-w-4xl flex-1 space-y-5 px-4 py-8">
         <h1 className="text-2xl font-bold text-ross-navy">Team registration review</h1>
         {!decision.allowed ? (
@@ -39,7 +50,9 @@ export default async function TeamReviewsPage() {
           teams.map((team) => <TeamReview key={team.id} team={team} />)
         )}
       </main>
-      <SiteFooter contactEmails={APPROVED_EVENT_DEFAULTS.contactEmails} />
+      {event && (
+        <SiteFooter contactEmails={event.contactEmails} maizepagesUrl={event.maizepagesUrl} />
+      )}
     </div>
   );
 }

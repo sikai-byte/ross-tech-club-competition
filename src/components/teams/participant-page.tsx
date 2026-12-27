@@ -5,6 +5,7 @@ import { ParticipantNav } from "@/components/teams/ui";
 import { getAuthenticatedContext } from "@/lib/auth/session";
 import { APPROVED_EVENT_DEFAULTS, DEFAULT_EVENT_ID } from "@/lib/config/event-defaults";
 import { getFeatureFlags, type FeatureFlags } from "@/lib/config/feature-flags";
+import { getPublicEventContent } from "@/lib/content/public-content";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { TeamWorkspace } from "@/lib/teams/types";
 
@@ -19,18 +20,24 @@ export async function loadParticipantWorkspace(flag: keyof FeatureFlags) {
   return { supabase, workspace: data as TeamWorkspace | null };
 }
 
-export function ParticipantPage({
+export async function ParticipantPage({
   title,
   children,
 }: {
   title: string;
   children: React.ReactNode;
 }) {
+  let event;
+  try {
+    event = (await getPublicEventContent())?.event;
+  } catch {
+    event = APPROVED_EVENT_DEFAULTS;
+  }
   const features = getFeatureFlags();
 
   return (
     <div className="flex min-h-screen flex-col">
-      <SiteHeader features={features} />
+      <SiteHeader features={features} signedIn />
       <main id="main-content" className="flex-1 bg-surface-muted px-4 py-8 sm:px-6">
         <div className="mx-auto max-w-3xl space-y-5">
           <ParticipantNav
@@ -41,7 +48,9 @@ export function ParticipantPage({
           {children}
         </div>
       </main>
-      <SiteFooter contactEmails={APPROVED_EVENT_DEFAULTS.contactEmails} />
+      {event && (
+        <SiteFooter contactEmails={event.contactEmails} maizepagesUrl={event.maizepagesUrl} />
+      )}
     </div>
   );
 }
