@@ -10,9 +10,10 @@ interface SiteHeaderProps {
   features: FeatureFlags;
   signedIn?: boolean;
   canEditContent?: boolean;
+  fullBleed?: boolean;
 }
 
-export function SiteHeader({ features, signedIn, canEditContent }: SiteHeaderProps) {
+export function SiteHeader({ features, signedIn, canEditContent, fullBleed }: SiteHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const primaryAuth = signedIn || features.registrationEnabled;
   const navLink = "inline-flex min-h-[44px] items-center rounded-md px-3.5 transition-colors hover:bg-surface-muted hover:text-ross-navy";
@@ -22,7 +23,13 @@ export function SiteHeader({ features, signedIn, canEditContent }: SiteHeaderPro
 
   return (
     <header className="sticky top-0 z-40 border-b border-surface-border/80 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 px-4 py-2.5 sm:px-6 lg:px-8">
+      <div
+        className={`flex flex-wrap items-center justify-between gap-x-4 py-2.5 ${
+          fullBleed
+            ? "w-full px-4 sm:px-6 lg:px-10 xl:px-12"
+            : "mx-auto max-w-6xl px-4 sm:px-6 lg:px-8"
+        }`}
+      >
         <Link href="/" className="inline-flex min-h-[44px] items-center gap-3 rounded-md pr-2 transition-opacity hover:opacity-90">
           <span
             aria-hidden="true"

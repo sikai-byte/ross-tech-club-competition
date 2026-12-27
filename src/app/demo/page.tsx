@@ -9,7 +9,7 @@ export default function DemoPage() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <SiteHeader features={features} />
+      <SiteHeader features={features} fullBleed />
       <div className="flex-1">
         <DemoPreview />
       </div>

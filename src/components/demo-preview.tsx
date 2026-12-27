@@ -151,13 +151,13 @@ export function DemoPreview() {
     <main id="main-content" className="bg-surface-muted">
       {/* Unmistakable synthetic preview banner */}
       <div className="border-b border-amber-300 bg-ross-maize-tint">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs text-ross-navy sm:px-6 lg:px-8">
+        <div className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs text-ross-navy sm:px-6 lg:px-10 xl:px-12">
           <div className="flex items-center gap-2 font-medium">
             <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
               <strong>Interactive Review Demo (Synthetic Data Only):</strong> Explore the student,
-              teams, and organizer workflows before Supabase and live registration are connected. No
-              data is saved.
+              teams, prompts, judging, and organizer workflows before Supabase and live registration
+              are connected. No data is saved.
             </span>
           </div>
           <span className="rounded-full bg-ross-navy px-2.5 py-0.5 font-mono text-[11px] font-semibold text-ross-maize">
@@ -166,7 +166,7 @@ export function DemoPreview() {
         </div>
       </div>
 
-      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+      <div className="w-full px-4 py-8 sm:px-6 lg:px-10 xl:px-12">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-ross-maize-dark">
