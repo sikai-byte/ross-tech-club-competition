@@ -31,6 +31,7 @@ export function computeDashboardNextAction({
   participant,
   team,
   registrationOpen,
+  teamDiscoveryEnabled = false,
   hasBindingAgreement,
   bindingAgreementAccepted,
 }: {
@@ -38,6 +39,7 @@ export function computeDashboardNextAction({
   participant: boolean;
   team: { status: TeamStatus; memberCount: number } | null;
   registrationOpen: boolean;
+  teamDiscoveryEnabled?: boolean;
   hasBindingAgreement: boolean;
   bindingAgreementAccepted: boolean;
 }) {
@@ -61,7 +63,7 @@ export function computeDashboardNextAction({
     : !registrationOpen ? "Registration closed"
     : awaitingAgreement ? "Awaiting agreement"
     : forming ? `Team forming — ${team.memberCount}/${REQUIRED_TEAM_SIZE}`
-    : "Find a team";
+    : teamDiscoveryEnabled ? "Find a team" : "Team discovery not yet open";
 
   const nextAction = !participant ? "Contact the organizers if you expected participant access."
     : !profile.onboardingCompletedAt ? "Complete your profile and declare your degree program."
@@ -69,7 +71,9 @@ export function computeDashboardNextAction({
     : pending ? "Wait for organizers to review your team registration."
     : !eligibility.eligible ? eligibility.message
     : !registrationOpen ? "Check approved milestones for competition updates."
-    : !forming ? "Find or form a team of four."
+    : !forming ? teamDiscoveryEnabled
+      ? "Find or form a team of four."
+      : "Your profile is ready. You can find or form a team once organizers enable team discovery."
     : team.memberCount < REQUIRED_TEAM_SIZE ? "Fill the remaining spots on your team."
     : !hasBindingAgreement ? "Wait for organizers to publish the binding participation terms."
     : !bindingAgreementAccepted ? "Review and accept the binding participation agreement."

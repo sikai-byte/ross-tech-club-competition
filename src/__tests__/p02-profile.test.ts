@@ -30,6 +30,7 @@ describe("dashboard next action", () => {
     participant: true,
     team: null,
     registrationOpen: true,
+    teamDiscoveryEnabled: true,
     hasBindingAgreement: false,
     bindingAgreementAccepted: false,
   };
@@ -54,6 +55,13 @@ describe("dashboard next action", () => {
     expect(computeDashboardNextAction({ ...input, team: { status: "pending_review", memberCount: 4 } }).teamStatusLabel).toBe("Pending review");
     expect(computeDashboardNextAction({ ...input, registrationOpen: false, team: { status: "locked", memberCount: 4 } }).teamStatusLabel).toBe("Registered");
     expect(computeDashboardNextAction({ ...input, registrationOpen: false }).teamStatusLabel).toBe("Registration closed");
+  });
+
+  it.each([false, undefined])("does not recommend team discovery when the feature flag is %s", (teamDiscoveryEnabled) => {
+    expect(computeDashboardNextAction({ ...input, teamDiscoveryEnabled })).toMatchObject({
+      teamStatusLabel: "Team discovery not yet open",
+      nextAction: "Your profile is ready. You can find or form a team once organizers enable team discovery.",
+    });
   });
 
   it("does not count provisional or old terms as acceptance of the current binding version", () => {

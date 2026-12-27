@@ -26,10 +26,10 @@ export default async function DashboardPage() {
   ]);
   const participant = ctx.roles.includes("participant");
   const agreementStatus = getBindingAgreementStatus(agreements);
-  const { team, registrationOpen, milestones, announcements } = data;
+  const { team, registrationOpen, teamDiscoveryEnabled, milestones, announcements } = data;
   const { nextAction, teamStatusLabel, eligibilityLabel } = computeDashboardNextAction({
     profile: profile ?? { programCategory: null, onboardingCompletedAt: null },
-    participant, team, registrationOpen, ...agreementStatus,
+    participant, team, registrationOpen, teamDiscoveryEnabled, ...agreementStatus,
   });
 
   return (

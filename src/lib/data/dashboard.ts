@@ -14,6 +14,7 @@ interface DashboardTeam {
 interface DashboardData {
   team: DashboardTeam | null;
   registrationOpen: boolean;
+  teamDiscoveryEnabled: boolean;
   milestones: EventMilestone[];
   announcements: { id: string; title: string; body: string }[];
 }
@@ -27,10 +28,12 @@ export function formatEasternTime(timestamp: string) {
 }
 
 export async function loadDashboardData(ctx: AuthenticatedContext): Promise<DashboardData> {
+  const { registrationEnabled, teamDiscoveryEnabled } = getFeatureFlags();
   if (ctx.synthetic) {
     return {
       team: { name: "Maize Builders (Synthetic)", teamNumber: null, memberCount: 2, status: "forming" },
       registrationOpen: true,
+      teamDiscoveryEnabled,
       milestones: filterApprovedMilestones(APPROVED_MILESTONES_DEFAULTS),
       announcements: [],
     };
@@ -79,13 +82,14 @@ export async function loadDashboardData(ctx: AuthenticatedContext): Promise<Dash
   }
 
   const now = Date.now();
-  const registrationOpen = getFeatureFlags().registrationEnabled && Boolean(event.data?.registration_enabled
+  const registrationOpen = registrationEnabled && Boolean(event.data?.registration_enabled
     && (!event.data.registration_open_at || Date.parse(event.data.registration_open_at) <= now)
     && (!event.data.registration_close_at || Date.parse(event.data.registration_close_at) >= now));
 
   return {
     team,
     registrationOpen,
+    teamDiscoveryEnabled,
     milestones: (milestones.data ?? []).map((row) => ({
       id: row.id,
       eventId: DEFAULT_EVENT_ID,
