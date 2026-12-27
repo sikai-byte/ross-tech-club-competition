@@ -19,6 +19,9 @@ export default async function OrganizerContentPage() {
           {decision.code === "mfa_required" ? "Multi-factor authentication required" : "Access denied"}
         </h1>
         <p className="mt-3 text-ink-muted">{decision.message}</p>
+        {decision.code === "mfa_required" && (
+          <Link href="/organizer/mfa" className="mt-6 block font-semibold text-ross-navy underline">Verify your authenticator code</Link>
+        )}
         <Link href="/dashboard" className="mt-6 inline-block font-semibold text-ross-navy underline">Back to dashboard</Link>
       </main>
     );

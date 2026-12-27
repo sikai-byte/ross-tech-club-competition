@@ -124,11 +124,12 @@ beforeAll(async () => {
   for (const file of readdirSync(migrationsDir).sort()) {
     await db.exec(readFileSync(path.join(migrationsDir, file), "utf8"));
   }
-  await db.query(
-    `insert into events (id, slug, name, term_label, tagline, hero_summary, registration_enabled, max_registered_participants)
-     values ($1, 'e', 'E', 'T', 'T', 'S', true, 150)`,
-    [EVENT]
-  );
+  // The content migration already seeds the event; open registration without an audit entry.
+  await db.exec(`
+    alter table events disable trigger trg_events_audit_registration_settings;
+    update events set registration_enabled = true, max_registered_participants = 150 where id = '${EVENT}';
+    alter table events enable trigger trg_events_audit_registration_settings;
+  `);
   await db.query(
     `insert into agreements (id, event_id, version, title, body_markdown, is_binding, publication_status)
      values ($1, $2, '1', 'Rules', 'x', true, 'approved')`,
@@ -356,7 +357,7 @@ describe("organizer access management", () => {
 
 describe("registration settings audit", () => {
   it("logs deadline changes but not unrelated event edits", async () => {
-    await organizer("update events set name = 'Renamed'");
+    await organizer("update events set slug = 'renamed'");
     expect(await audit()).toEqual([]);
     await organizer("update events set registration_close_at = now() + interval '1 day'");
     expect(await audit()).toMatchObject([

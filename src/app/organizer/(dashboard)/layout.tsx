@@ -7,6 +7,7 @@ const NAV = [
   ["/organizer/teams", "Teams"],
   ["/organizer/access", "Access"],
   ["/organizer/audit", "Audit log"],
+  ["/organizer/content", "Content"],
 ] as const;
 
 // Per-user and authorization-gated: never prerender, even when built without Supabase env vars.
