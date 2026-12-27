@@ -11,16 +11,6 @@ begin
   ) values
     (
       v_event_id,
-      'Registration Closes (Proposed)',
-      '2027-01-19 23:59:00-05',
-      null,
-      'Tue Jan 19, 2027 (cutoff TBD)',
-      'Online',
-      20,
-      'draft'
-    ),
-    (
-      v_event_id,
       'Round 1 White Paper Deadline (Draft Packet)',
       '2027-02-05 23:59:00-05',
       null,
