@@ -298,6 +298,36 @@ export function IntroToDevinGuide() {
     setCheckedSteps((prev) => ({ ...prev, [stepId]: !prev[stepId] }));
   }
 
+  function handleTabKeyDown(
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    ids: string[],
+    currentIndex: number,
+    onSelect: (id: string) => void,
+    idPrefix: string,
+    orientation: "vertical" | "horizontal"
+  ) {
+    const nextKey = orientation === "vertical" ? "ArrowDown" : "ArrowRight";
+    const prevKey = orientation === "vertical" ? "ArrowUp" : "ArrowLeft";
+    let nextIndex: number | null = null;
+
+    if (event.key === nextKey) {
+      nextIndex = (currentIndex + 1) % ids.length;
+    } else if (event.key === prevKey) {
+      nextIndex = (currentIndex - 1 + ids.length) % ids.length;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = ids.length - 1;
+    }
+
+    if (nextIndex === null) return;
+    const nextId = ids[nextIndex];
+    if (!nextId) return;
+    event.preventDefault();
+    onSelect(nextId);
+    document.getElementById(`${idPrefix}-${nextId}`)?.focus();
+  }
+
   return (
     <main id="main-content">
       {/* Hero */}
@@ -406,16 +436,34 @@ export function IntroToDevinGuide() {
 
         <div className="mt-8 grid gap-6 lg:grid-cols-12">
           {/* Episode selector */}
-          <div className="space-y-2.5 lg:col-span-5" role="tablist" aria-label="Cognition video episodes">
-            {COGNITION_VIDEOS.map((video) => {
+          <div
+            className="space-y-2.5 lg:col-span-5"
+            role="tablist"
+            aria-label="Cognition video episodes"
+            aria-orientation="vertical"
+          >
+            {COGNITION_VIDEOS.map((video, index) => {
               const selected = video.id === activeVideo.id;
               return (
                 <button
                   key={video.id}
+                  id={`video-tab-${video.id}`}
                   type="button"
                   role="tab"
                   aria-selected={selected}
+                  aria-controls="video-tabpanel"
+                  tabIndex={selected ? 0 : -1}
                   onClick={() => setActiveVideoId(video.id)}
+                  onKeyDown={(e) =>
+                    handleTabKeyDown(
+                      e,
+                      COGNITION_VIDEOS.map((v) => v.id),
+                      index,
+                      setActiveVideoId,
+                      "video-tab",
+                      "vertical"
+                    )
+                  }
                   className={`flex w-full items-start gap-3.5 rounded-xl border p-4 text-left transition-colors ${
                     selected
                       ? "border-ross-navy bg-ross-navy text-white shadow-card"
@@ -458,7 +506,12 @@ export function IntroToDevinGuide() {
           </div>
 
           {/* Active video player & takeaways */}
-          <div className="rounded-xl border border-surface-border bg-white p-5 shadow-card lg:col-span-7">
+          <div
+            id="video-tabpanel"
+            role="tabpanel"
+            aria-labelledby={`video-tab-${activeVideo.id}`}
+            className="rounded-xl border border-surface-border bg-white p-5 shadow-card lg:col-span-7"
+          >
             <div className="aspect-video w-full overflow-hidden rounded-lg bg-ross-navy">
               <iframe
                 key={activeVideo.youtubeId}
@@ -748,16 +801,34 @@ export function IntroToDevinGuide() {
                 Copy-Ready Competition Prompt Templates
               </h3>
             </div>
-            <div className="flex flex-wrap gap-2" role="tablist" aria-label="Prompt templates">
-              {PROMPT_TEMPLATES.map((template) => {
+            <div
+              className="flex flex-wrap gap-2"
+              role="tablist"
+              aria-label="Prompt templates"
+              aria-orientation="horizontal"
+            >
+              {PROMPT_TEMPLATES.map((template, index) => {
                 const selected = template.id === activeTemplate.id;
                 return (
                   <button
                     key={template.id}
+                    id={`template-tab-${template.id}`}
                     type="button"
                     role="tab"
                     aria-selected={selected}
+                    aria-controls="template-tabpanel"
+                    tabIndex={selected ? 0 : -1}
                     onClick={() => setActiveTemplateId(template.id)}
+                    onKeyDown={(e) =>
+                      handleTabKeyDown(
+                        e,
+                        PROMPT_TEMPLATES.map((t) => t.id),
+                        index,
+                        setActiveTemplateId,
+                        "template-tab",
+                        "horizontal"
+                      )
+                    }
                     className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                       selected
                         ? "bg-ross-navy text-white"
@@ -771,35 +842,41 @@ export function IntroToDevinGuide() {
             </div>
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
-            <p>
-              <span className="mr-2 inline-flex rounded bg-ross-maize-tint px-2 py-0.5 font-semibold text-ross-navy">
-                {activeTemplate.mode}
-              </span>
-              {activeTemplate.whenToUse}
-            </p>
-            <button
-              type="button"
-              onClick={() => handleCopyPrompt(activeTemplate)}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-surface-border bg-white px-3 text-xs font-semibold text-ross-navy transition-colors hover:bg-surface-muted"
-            >
-              {copiedId === activeTemplate.id ? (
-                <>
-                  <Check className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
-                  <span>Copied</span>
-                </>
-              ) : (
-                <>
-                  <ClipboardCopy className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Copy prompt</span>
-                </>
-              )}
-            </button>
-          </div>
+          <div
+            id="template-tabpanel"
+            role="tabpanel"
+            aria-labelledby={`template-tab-${activeTemplate.id}`}
+          >
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
+              <p>
+                <span className="mr-2 inline-flex rounded bg-ross-maize-tint px-2 py-0.5 font-semibold text-ross-navy">
+                  {activeTemplate.mode}
+                </span>
+                {activeTemplate.whenToUse}
+              </p>
+              <button
+                type="button"
+                onClick={() => handleCopyPrompt(activeTemplate)}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-surface-border bg-white px-3 text-xs font-semibold text-ross-navy transition-colors hover:bg-surface-muted"
+              >
+                {copiedId === activeTemplate.id ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+                    <span>Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <ClipboardCopy className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Copy prompt</span>
+                  </>
+                )}
+              </button>
+            </div>
 
-          <pre className="mt-3 overflow-x-auto rounded-lg bg-ross-navy p-4 font-mono text-xs leading-relaxed text-slate-100">
-            <code>{activeTemplate.prompt}</code>
-          </pre>
+            <pre className="mt-3 overflow-x-auto rounded-lg bg-ross-navy p-4 font-mono text-xs leading-relaxed text-slate-100">
+              <code>{activeTemplate.prompt}</code>
+            </pre>
+          </div>
         </div>
 
         {/* 4 habits */}

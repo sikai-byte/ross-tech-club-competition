@@ -48,4 +48,22 @@ describe("IntroToDevinGuide", () => {
       "https://docs.devin.ai/get-started/first-run"
     );
   });
+
+  it("supports arrow-key navigation on video and prompt template tablists", () => {
+    render(<IntroToDevinGuide />);
+
+    const firstVideoTab = screen.getByRole("tab", {
+      name: /Setup & Creating Your First Session/i,
+    });
+    firstVideoTab.focus();
+    fireEvent.keyDown(firstVideoTab, { key: "ArrowDown" });
+    expect(
+      screen.getByTitle("Testing, Computer Use & Devin Review").getAttribute("src")
+    ).toBe("https://www.youtube-nocookie.com/embed/zijIGxFcwmw");
+
+    const firstTemplateTab = screen.getByRole("tab", { name: /1\. Plan from Product Spec/i });
+    firstTemplateTab.focus();
+    fireEvent.keyDown(firstTemplateTab, { key: "ArrowRight" });
+    expect(screen.getByText(/Run lint, typecheck, unit tests, and build/i)).toBeTruthy();
+  });
 });
