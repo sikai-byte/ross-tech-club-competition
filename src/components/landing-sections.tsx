@@ -90,6 +90,13 @@ export function LandingSections({
                   View confirmed dates
                 </a>
               )}
+              <Link
+                href="/intro-to-devin"
+                className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-md border border-white/25 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/10"
+              >
+                <span>Intro to Devin</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
               {signedIn && (
                 <Link
                   href="/dashboard"
@@ -131,6 +138,13 @@ export function LandingSections({
                   Direct AI coding agents like Devin to turn product specs into working software—no
                   prior engineering experience required.
                 </p>
+                <Link
+                  href="/intro-to-devin"
+                  className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-ross-navy underline decoration-ross-maize decoration-2 underline-offset-4 hover:text-ross-navy-soft"
+                >
+                  <span>Start the Intro to Devin tutorial</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
               </div>
             </div>
 

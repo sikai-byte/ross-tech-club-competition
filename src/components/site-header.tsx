@@ -72,6 +72,9 @@ export function SiteHeader({ features, signedIn, canEditContent, fullBleed }: Si
           <Link href="/#faq" onClick={() => setMenuOpen(false)} className={navLink}>
             FAQ
           </Link>
+          <Link href="/intro-to-devin" onClick={() => setMenuOpen(false)} className={navLink}>
+            Intro to Devin
+          </Link>
           <Link href="/demo" onClick={() => setMenuOpen(false)} className={navLink}>
             Demo
           </Link>
