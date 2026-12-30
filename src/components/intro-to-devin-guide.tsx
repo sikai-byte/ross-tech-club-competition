@@ -47,8 +47,22 @@ interface ComparisonExample {
 
 const COGNITION_VIDEOS: [VideoEpisode, ...VideoEpisode[]] = [
   {
-    id: "setup-first-session",
+    id: "whats-new-2027",
     number: "01",
+    title: "What's New in Devin · 2027 End-to-End Walkthrough",
+    duration: "5:46",
+    youtubeId: "SohplxyWQ-Q",
+    summary:
+      "Cognition's 2027 end-to-end tour: build an app from scratch with Fusion, test it live in the Computer tab, run Devin Bots and Devin Review with Auto-Fix, and use Voice, Memory, and Devin Security.",
+    takeaways: [
+      "Pick Ask Mode to explore or Agent Mode with Fusion to plan and build on a cloud VM.",
+      "Inspect live edits, test your running app in the Computer tab, and auto-fix findings in Devin Review.",
+      "Use Devin Bots, Memory, and parallel sessions to scale from a web MVP to multi-platform builds.",
+    ],
+  },
+  {
+    id: "setup-first-session",
+    number: "02",
     title: "Setup & Creating Your First Session",
     duration: "2:41",
     youtubeId: "sVwnZp4Z0HQ",
@@ -62,7 +76,7 @@ const COGNITION_VIDEOS: [VideoEpisode, ...VideoEpisode[]] = [
   },
   {
     id: "testing-computer-use-review",
-    number: "02",
+    number: "03",
     title: "Testing, Computer Use & Devin Review",
     duration: "Walkthrough",
     youtubeId: "zijIGxFcwmw",
@@ -76,7 +90,7 @@ const COGNITION_VIDEOS: [VideoEpisode, ...VideoEpisode[]] = [
   },
   {
     id: "playbooks-schedules",
-    number: "03",
+    number: "04",
     title: "Playbooks & Scheduled Sessions",
     duration: "2:12",
     youtubeId: "J6-TeGod1_8",
@@ -90,7 +104,7 @@ const COGNITION_VIDEOS: [VideoEpisode, ...VideoEpisode[]] = [
   },
   {
     id: "introducing-devin",
-    number: "04",
+    number: "05",
     title: "Introducing Devin, the First AI Software Engineer",
     duration: "1:50",
     youtubeId: "fjHtjT7GO1c",
@@ -239,29 +253,41 @@ const KICKOFF_CHECKLIST = [
 
 const OFFICIAL_RESOURCES = [
   {
+    title: "Devin Workshop · 55 Hands-On Labs",
+    description:
+      "Interactive browser-based tutorials and demos—from building your first website in 5 minutes to Browser Preview, Ask Devin, and Devin Review.",
+    href: "https://www.devinworkshop.dev/",
+    cta: "Open devinworkshop.dev",
+  },
+  {
     title: "Your First Session",
     description: "Ask vs. Agent mode, agent tiers, @-mentions, and going from prompt to pull request.",
     href: "https://docs.devin.ai/get-started/first-run",
+    cta: "Read on docs.devin.ai",
   },
   {
     title: "Prompting Advice",
     description: "The What / How / Result framework, task scoping, and how to help Devin verify its own work.",
     href: "https://docs.devin.ai/learn-about-devin/prompting",
+    cta: "Read on docs.devin.ai",
   },
   {
     title: "Instructing Devin Effectively",
     description: "Concrete Do's and Don'ts for clear directives, checkpoints, references, and feedback loops.",
     href: "https://docs.devin.ai/essential-guidelines/instructing-devin-effectively",
+    cta: "Read on docs.devin.ai",
   },
   {
     title: "Ask Devin",
     description: "Explore codebases and co-write context-rich implementation plans without modifying files.",
     href: "https://docs.devin.ai/work-with-devin/ask-devin",
+    cta: "Read on docs.devin.ai",
   },
   {
     title: "Using Playbooks",
     description: "Create and refine reusable prompts that your whole competition team can invoke in one click.",
     href: "https://docs.devin.ai/product-guides/using-playbooks",
+    cta: "Read on docs.devin.ai",
   },
 ];
 
@@ -363,10 +389,13 @@ export function IntroToDevinGuide() {
                 <span>Watch official walkthroughs</span>
               </a>
               <a
-                href="#prompting"
-                className="inline-flex min-h-[48px] items-center justify-center rounded-md border border-white/25 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/10"
+                href="https://www.devinworkshop.dev/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-md border border-white/25 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/10"
               >
-                Prompting cheat sheet
+                <span>Devin Workshop (55 Labs)</span>
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
               <a
                 href="https://docs.devin.ai/get-started/first-run"
@@ -1035,7 +1064,7 @@ export function IntroToDevinGuide() {
                 </p>
               </div>
               <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-ross-navy underline decoration-ross-maize decoration-2 underline-offset-4">
-                Read on docs.devin.ai
+                {resource.cta}
               </span>
             </a>
           ))}

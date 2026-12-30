@@ -6,12 +6,12 @@ import { IntroToDevinGuide } from "@/components/intro-to-devin-guide";
 afterEach(cleanup);
 
 describe("IntroToDevinGuide", () => {
-  it("renders official Cognition videos and switches the embedded YouTube walkthrough", () => {
+  it("renders Cognition's 2027 walkthrough by default and switches embedded YouTube episodes", () => {
     render(<IntroToDevinGuide />);
 
-    const initialFrame = screen.getByTitle("Setup & Creating Your First Session");
+    const initialFrame = screen.getByTitle("What's New in Devin · 2027 End-to-End Walkthrough");
     expect(initialFrame.getAttribute("src")).toBe(
-      "https://www.youtube-nocookie.com/embed/sVwnZp4Z0HQ"
+      "https://www.youtube-nocookie.com/embed/SohplxyWQ-Q"
     );
 
     fireEvent.click(screen.getByRole("tab", { name: /Testing, Computer Use & Devin Review/i }));
@@ -25,7 +25,7 @@ describe("IntroToDevinGuide", () => {
     );
   });
 
-  it("toggles vague vs specific prompts, switches templates, and tracks checklist progress", () => {
+  it("toggles vague vs specific prompts, switches templates, tracks checklist, and links Devin Workshop", () => {
     render(<IntroToDevinGuide />);
 
     expect(screen.getByText(/Add a Team Progress view/i)).toBeTruthy();
@@ -47,19 +47,22 @@ describe("IntroToDevinGuide", () => {
     expect(screen.getByRole("link", { name: /Official Devin Docs/i }).getAttribute("href")).toBe(
       "https://docs.devin.ai/get-started/first-run"
     );
+    expect(screen.getByRole("link", { name: /Devin Workshop \(55 Labs\)/i }).getAttribute("href")).toBe(
+      "https://www.devinworkshop.dev/"
+    );
   });
 
   it("supports arrow-key navigation on video and prompt template tablists", () => {
     render(<IntroToDevinGuide />);
 
     const firstVideoTab = screen.getByRole("tab", {
-      name: /Setup & Creating Your First Session/i,
+      name: /What's New in Devin/i,
     });
     firstVideoTab.focus();
     fireEvent.keyDown(firstVideoTab, { key: "ArrowDown" });
     expect(
-      screen.getByTitle("Testing, Computer Use & Devin Review").getAttribute("src")
-    ).toBe("https://www.youtube-nocookie.com/embed/zijIGxFcwmw");
+      screen.getByTitle("Setup & Creating Your First Session").getAttribute("src")
+    ).toBe("https://www.youtube-nocookie.com/embed/sVwnZp4Z0HQ");
 
     const firstTemplateTab = screen.getByRole("tab", { name: /1\. Plan from Product Spec/i });
     firstTemplateTab.focus();
