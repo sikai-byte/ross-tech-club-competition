@@ -4,6 +4,8 @@ import {
   Calendar,
   CheckCircle2,
   Code2,
+  ExternalLink,
+  Play,
   ShieldCheck,
   Trophy,
   Users,
@@ -90,6 +92,13 @@ export function LandingSections({
                   View confirmed dates
                 </a>
               )}
+              <Link
+                href="/intro-to-devin"
+                className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-md border border-white/25 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/10"
+              >
+                <span>Intro to Devin</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
               {signedIn && (
                 <Link
                   href="/dashboard"
@@ -131,6 +140,13 @@ export function LandingSections({
                   Direct AI coding agents like Devin to turn product specs into working software—no
                   prior engineering experience required.
                 </p>
+                <Link
+                  href="/intro-to-devin"
+                  className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-ross-navy underline decoration-ross-maize decoration-2 underline-offset-4 hover:text-ross-navy-soft"
+                >
+                  <span>Start the Intro to Devin tutorial</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
               </div>
             </div>
 
@@ -218,6 +234,54 @@ export function LandingSections({
             </p>
           </li>
         </ol>
+
+        {/* Featured Intro to Devin Video + Interactive Workshop Banner */}
+        <div className="mt-12 grid items-center gap-8 rounded-2xl border border-surface-border bg-white p-6 shadow-card lg:grid-cols-12 lg:p-8">
+          <div className="lg:col-span-5">
+            <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-ross-maize-dark">
+              <Play className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>See Devin in Action</span>
+            </p>
+            <h3 className="mt-2 font-display text-xl font-bold tracking-tight text-ross-navy sm:text-2xl">
+              What&apos;s New in Devin · 2027 End-to-End Walkthrough
+            </h3>
+            <p className="mt-2.5 text-sm leading-relaxed text-ink-muted">
+              Watch Cognition&apos;s 5-minute walkthrough to see how teams go from a plain-English
+              prompt to a tested web and mobile prototype—no prior coding background required.
+            </p>
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <Link
+                href="/intro-to-devin"
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md bg-ross-navy px-4 text-sm font-semibold text-white transition-colors hover:bg-ross-navy-soft"
+              >
+                <span>Open Intro to Devin Guide</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <a
+                href="https://www.devinworkshop.dev/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border border-surface-border px-4 text-sm font-semibold text-ross-navy transition-colors hover:border-ross-navy hover:bg-surface-muted"
+              >
+                <span>Devin Workshop (55 Labs)</span>
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+
+          <div className="lg:col-span-7">
+            <div className="aspect-video w-full overflow-hidden rounded-xl bg-ross-navy shadow-sm">
+              <iframe
+                src="https://www.youtube-nocookie.com/embed/SohplxyWQ-Q"
+                title="What's New in Devin | End to End Walkthrough for 2027"
+                className="h-full w-full border-0"
+                loading="lazy"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              />
+            </div>
+          </div>
+        </div>
       </section>
 
       {/* Confirmed Sponsors & Partners */}
