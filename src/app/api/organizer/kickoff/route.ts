@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { provisionTeamBranches, releaseTeamBranches, saveGithubRepoConfig } from "@/lib/github/server";
 import {
   MAX_FORM_BYTES, MAX_MATERIAL_BYTES, onboardingFields, parseEasternRelease, safeFilename, uploadFields,
 } from "@/lib/kickoff/model";
@@ -29,6 +30,12 @@ export async function POST(request: Request) {
   }
   const action = form.get("operation");
   const fields = Object.fromEntries(form);
+  if (action === "github_configure" || action === "github_provision" || action === "github_release") {
+    const outcome = await (action === "github_configure" ? saveGithubRepoConfig(organizer.ctx, fields)
+      : action === "github_provision" ? provisionTeamBranches(organizer.ctx) : releaseTeamBranches(organizer.ctx))
+      .catch(() => ({ ok: false, error: "github_save" } as const));
+    return outcome.ok ? result("saved=" + action) : result("error=" + outcome.error);
+  }
   let input: Record<string, unknown>;
   if (action === "upload") {
     const parsed = uploadFields.safeParse(fields);
