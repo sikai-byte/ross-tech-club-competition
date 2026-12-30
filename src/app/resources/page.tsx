@@ -2,9 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ParticipantPage } from "@/components/participant-page";
 import { AccessDevin } from "@/components/teams/access-devin";
+import { ProjectGithubBranch } from "@/components/teams/project-github-branch";
 import { getAuthenticatedContext } from "@/lib/auth/session";
 import { formatEasternTime } from "@/lib/data/dashboard";
 import { formatTeamNumber } from "@/lib/domain/eligibility";
+import { loadParticipantTeamBranch } from "@/lib/github/server";
 import { MATERIAL_KINDS, participantProgram } from "@/lib/kickoff/model";
 import { kickoffEnabled, loadKickoff } from "@/lib/kickoff/server";
 
@@ -17,7 +19,7 @@ const resourceLink = "font-semibold text-ross-navy underline underline-offset-4"
 export default async function ResourcesPage() {
   if (!kickoffEnabled()) notFound();
   const ctx = await getAuthenticatedContext();
-  const data = await loadKickoff(ctx).catch(() => null);
+  const [data, branch] = await Promise.all([loadKickoff(ctx).catch(() => null), loadParticipantTeamBranch(ctx).catch(() => null)]);
   const team = data?.team;
   const milestone = data?.next_milestone;
   const onboarding = data?.onboarding;
@@ -27,6 +29,7 @@ export default async function ResourcesPage() {
   return (
     <ParticipantPage user={ctx} eyebrow="Competition kickoff" title="Resources &amp; onboarding"
       description="Download approved competition materials and check what’s next for your team.">
+      {branch && <ProjectGithubBranch branch={branch} />}
       {!data ? <p role="alert" className={card}>Resources are unavailable right now. Please try again later.</p> : (
         <div className="space-y-5">
           {team ? (

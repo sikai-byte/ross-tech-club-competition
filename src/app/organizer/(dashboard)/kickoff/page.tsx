@@ -1,7 +1,9 @@
 import { notFound } from "next/navigation";
+import { GithubBranches } from "@/components/organizer/github-branches";
 import { Badge, buttonClass, cardClass, inputClass, PageTitle, secondaryButtonClass } from "@/components/organizer/ui";
 import { formatEasternTime } from "@/lib/data/dashboard";
 import { formatTeamNumber } from "@/lib/domain/eligibility";
+import { loadGithubBranchesManage } from "@/lib/github/server";
 import { AUDIENCES, DEVIN_STATUSES, MATERIAL_KINDS, type KickoffData, type Material } from "@/lib/kickoff/model";
 import { kickoffEnabled, loadKickoff } from "@/lib/kickoff/server";
 import { requireOrganizer } from "@/lib/organizer/guard";
@@ -17,6 +19,13 @@ const errors: Record<string, string> = {
   lock: "Enter an audit reason and confirm the registration lock.",
   schedule: "Choose an unambiguous future date and time in Eastern Time.",
   save: "That change could not be saved. Refresh to check the current state and try again.",
+  github_input: "Enter a valid GitHub owner, repository, default branch, and branch prefix.",
+  github_save: "The GitHub branch change could not be saved. Refresh and try again.",
+  github_repo_locked: "The shared repository cannot change after a branch has been provisioned.",
+  github_token: "Set the server's GITHUB_SUBMISSIONS_TOKEN before creating branches.",
+  github_config_required: "Save the shared GitHub repository settings before creating branches.",
+  github_provision: "One or more team branches could not be provisioned. Review the status below and try again.",
+  github_gates: "Lock team formation and release the case prompt before sharing branches with teams.",
 };
 
 function UploadForm() {
@@ -195,7 +204,9 @@ export default async function KickoffPage({ searchParams }: {
 }) {
   if (!kickoffEnabled()) notFound();
   const { ctx } = await requireOrganizer();
-  const [data, query] = await Promise.all([loadKickoff(ctx, true).catch(() => null), searchParams]);
+  const [data, github, query] = await Promise.all([
+    loadKickoff(ctx, true).catch(() => null), loadGithubBranchesManage(ctx).catch(() => null), searchParams,
+  ]);
   const now = Date.now();
 
   return (
@@ -246,6 +257,7 @@ export default async function KickoffPage({ searchParams }: {
           </div>
         </div>
       )}
+      <GithubBranches data={github} />
     </>
   );
 }
