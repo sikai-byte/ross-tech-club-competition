@@ -116,7 +116,8 @@ $$;
 
 create function public.github_branch_record_provision(
   p_event uuid, p_user uuid, p_aal text, p_team_id uuid, p_branch_name text,
-  p_base_branch text, p_base_sha text, p_status text, p_error text default null
+  p_base_branch text, p_base_sha text, p_status text, p_error text default null,
+  p_repo_owner text default null, p_repo_name text default null
 )
 returns jsonb language plpgsql security definer set search_path = ''
 as $$
@@ -126,6 +127,12 @@ begin
   perform public.kickoff_require_organizer(p_event, p_user, p_aal);
   perform public.tr_lock_event(p_event);
   perform public.kickoff_require_organizer(p_event, p_user, p_aal);
+
+  if (p_repo_owner is not null or p_repo_name is not null)
+    and not exists (select 1 from public.github_submission_repos r where r.event_id = p_event
+      and lower(r.repo_owner) = lower(p_repo_owner) and lower(r.repo_name) = lower(p_repo_name)) then
+    raise exception 'The shared repository changed during provisioning.' using errcode = 'PT409';
+  end if;
 
   if not exists (select 1 from public.teams where id = p_team_id and event_id = p_event
     and status in ('registered', 'locked')) then
@@ -193,10 +200,10 @@ $$;
 
 revoke execute on function public.github_branches_read(uuid, uuid, text, boolean),
   public.github_repo_configure(uuid, uuid, text, text, text, text, text),
-  public.github_branch_record_provision(uuid, uuid, text, uuid, text, text, text, text, text),
+  public.github_branch_record_provision(uuid, uuid, text, uuid, text, text, text, text, text, text, text),
   public.github_branches_release(uuid, uuid, text, uuid) from public, anon, authenticated, service_role;
 
 grant execute on function public.github_branches_read(uuid, uuid, text, boolean),
   public.github_repo_configure(uuid, uuid, text, text, text, text, text),
-  public.github_branch_record_provision(uuid, uuid, text, uuid, text, text, text, text, text),
+  public.github_branch_record_provision(uuid, uuid, text, uuid, text, text, text, text, text, text, text),
   public.github_branches_release(uuid, uuid, text, uuid) to service_role;

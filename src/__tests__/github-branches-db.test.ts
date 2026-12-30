@@ -73,8 +73,8 @@ async function rpc<T>(name: string, actor: string | null, aal: string | null, ..
 const manage = () => rpc<GithubBranchesManageData>("github_branches_read", organizer, "aal2", true);
 const read = (actor: string | null) => rpc<{ team_branch: ParticipantTeamBranch | null }>("github_branches_read", actor, "aal1");
 const configure = ["Acme", "Submissions", "main", "team-"];
-const provision = (team: string, branch: string, status = "provisioned") =>
-  rpc("github_branch_record_provision", organizer, "aal2", team, branch, "main", "fixture-sha", status, null);
+const provision = (team: string, branch: string, status = "provisioned", ...repo: string[]) =>
+  rpc("github_branch_record_provision", organizer, "aal2", team, branch, "main", "fixture-sha", status, null, ...repo);
 const release = (team?: string) =>
   rpc<{ released_count: number }>("github_branches_release", organizer, "aal2", team ?? null);
 
@@ -114,7 +114,12 @@ it("releases only provisioned branches after both gates and scopes participant r
     .rejects.toMatchObject({ code: "23514" });
   await rpc("github_repo_configure", organizer, "aal2", ...configure);
   await expect(provision(id(99), "team-99")).rejects.toMatchObject({ code: "PT409" });
-  await provision(aliceTeam, "team-01");
+  await db.query("update public.github_submission_repos set repo_name = 'Replacement' where event_id = $1", [event]);
+  await expect(provision(aliceTeam, "team-01", "provisioned", "Acme", "Submissions"))
+    .rejects.toMatchObject({ code: "PT409", message: "The shared repository changed during provisioning." });
+  expect((await manage()).teams).toEqual(expect.arrayContaining([expect.objectContaining({ team_id: aliceTeam, branch: null })]));
+  await db.query("update public.github_submission_repos set repo_name = 'Submissions' where event_id = $1", [event]);
+  await provision(aliceTeam, "team-01", "provisioned", "acme", "Submissions");
   await provision(bobTeam, "team-02", "failed");
   expect(await read(alice)).toEqual({ team_branch: null });
   await expect(release()).rejects.toMatchObject({ code: "PT409" });

@@ -55,19 +55,24 @@ export async function provisionTeamBranches(ctx: AuthenticatedContext, teamId?: 
   for (const team of data.teams) {
     if (teamId && team.team_id !== teamId) continue;
     found = true;
-    if (team.branch?.provision_status === "provisioned") continue;
     if (team.team_number === null) {
       failed = true;
       continue;
     }
-    const branchName = team.branch?.branch_name ?? buildTeamBranchName(prefix, team.team_number, team.team_name);
+    const branchName = team.branch?.provision_status === "provisioned"
+      ? team.branch.branch_name : buildTeamBranchName(prefix, team.team_number, team.team_name);
     const outcome = await ensureTeamBranch({ owner, repo, baseBranch, branchName, token });
     const result = await access.client.rpc("github_branch_record_provision", {
       ...access.identity, p_team_id: team.team_id, p_branch_name: outcome.branchName,
       p_base_branch: baseBranch, p_base_sha: outcome.baseSha,
       p_status: outcome.ok ? "provisioned" : "failed", p_error: outcome.error,
+      p_repo_owner: owner, p_repo_name: repo,
     });
-    if (result.error || !outcome.ok) failed = true;
+    if (result.error) {
+      failed = true;
+      break;
+    }
+    if (!outcome.ok) failed = true;
   }
   return found && !failed ? { ok: true } as const : { ok: false, error: "github_provision" } as const;
 }

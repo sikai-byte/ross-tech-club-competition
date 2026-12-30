@@ -9,7 +9,7 @@ const disabled = "disabled:cursor-not-allowed disabled:opacity-50";
 export function GithubBranches({ data }: { data: GithubBranchesManageData | null }) {
   const repo = data?.repo;
   const ready = data?.gates.kickoff_locked && data.gates.prompt_released;
-  const canProvision = !!repo && data?.teams.some(({ team_number, branch }) => team_number !== null && branch?.provision_status !== "provisioned");
+  const canProvision = !!repo && data?.teams.some(({ team_number }) => team_number !== null);
   const canRelease = ready && data?.teams.some(({ branch }) => branch?.provision_status === "provisioned" && !branch.released_at);
   return (
     <section className={`${cardClass} mt-4 space-y-4`}>

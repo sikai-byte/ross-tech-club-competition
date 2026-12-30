@@ -1,16 +1,87 @@
 // @vitest-environment node
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { GithubBranches } from "@/components/organizer/github-branches";
 import { ProjectGithubBranch } from "@/components/teams/project-github-branch";
+import type { AuthenticatedContext } from "@/lib/auth/session";
 import { ensureTeamBranch } from "@/lib/github/client";
-import { buildTeamBranchName, githubRepoFields } from "@/lib/github/model";
+import { buildTeamBranchName, githubRepoFields, type GithubBranchesManageData } from "@/lib/github/model";
+import { provisionTeamBranches } from "@/lib/github/server";
+
+const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
+vi.mock("@/lib/supabase/admin", () => ({ createServiceRoleSupabaseClient: () => ({ rpc }) }));
 
 const config = { repo_owner: "Ross-Tech", repo_name: "project.submissions", default_branch: "main", branch_prefix: "team-" };
 const sha = "a".repeat(40);
 const connection = { owner: "Ross-Tech", repo: "Submissions", baseBranch: "release/main", branchName: "team-01-maize", token: "synthetic" };
 const head = () => Response.json({ commit: { sha } });
+
+const organizer: AuthenticatedContext = { userId: "organizer", email: "organizer@example.org", roles: ["organizer"], mfaLevel: "aal2" };
+const manageData: GithubBranchesManageData = {
+  repo: { ...config, branch_prefix: "updated-", event_id: "event", updated_at: "", updated_by: null, branches_released_at: null },
+  gates: { kickoff_locked: false, kickoff_locked_at: null, prompt_released: false, prompt_released_at: null },
+  teams: (["failed", "provisioned"] as const).map((provision_status, index) => {
+    const team_id = `team-${index + 1}`;
+    return {
+      team_id, team_number: index + 1, team_name: "Builders",
+      branch: {
+        id: team_id, event_id: "event", team_id, branch_name: `original-0${index + 1}`,
+        base_branch: "main", base_sha: null, provision_status, provision_error: null,
+        provisioned_at: null, released_at: null, created_at: "", updated_at: "",
+      },
+    };
+  }),
+};
+
+describe("syncing team branch assignments", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    rpc.mockReset();
+  });
+
+  function setup(data = manageData) {
+    vi.stubEnv("NEXT_PUBLIC_FEATURE_RESOURCES", "true");
+    vi.stubEnv("GITHUB_SUBMISSIONS_TOKEN", "synthetic");
+    const fetchImpl = vi.fn<typeof fetch>()
+      .mockImplementation(async (_url, options) => options?.method === "POST" ? new Response(null, { status: 201 }) : head());
+    vi.stubGlobal("fetch", fetchImpl);
+    rpc.mockResolvedValueOnce({ data, error: null }).mockResolvedValue({ error: null });
+    return fetchImpl;
+  }
+
+  it("retries failed assignments using the new prefix and recreates provisioned branches using their assigned names", async () => {
+    const fetchImpl = setup();
+    expect(await provisionTeamBranches(organizer)).toEqual({ ok: true });
+    expect(fetchImpl.mock.calls.filter(([, options]) => options?.method === "POST").map(([, options]) => options?.body))
+      .toEqual(["updated-01-builders", "original-02"].map((name) => JSON.stringify({ ref: `refs/heads/${name}`, sha })));
+    expect(rpc).toHaveBeenNthCalledWith(2, "github_branch_record_provision", expect.objectContaining({
+      p_branch_name: "updated-01-builders", p_repo_owner: config.repo_owner, p_repo_name: config.repo_name,
+    }));
+    expect(rpc).toHaveBeenNthCalledWith(3, "github_branch_record_provision", expect.objectContaining({
+      p_branch_name: "original-02", p_status: "provisioned",
+    }));
+    const html = renderToStaticMarkup(createElement(GithubBranches, {
+      data: { ...manageData, teams: manageData.teams.filter(({ branch }) => branch?.provision_status === "provisioned") },
+    }));
+    expect(html).toMatch(/<button(?:(?!disabled="")[^>])*value="github_provision"(?:(?!disabled="")[^>])*>/);
+  });
+
+  it.each(["42501", "PT409"])("stops issuing GitHub requests after a recording error (%s)", async (code) => {
+    const fetchImpl = setup();
+    rpc.mockResolvedValueOnce({ error: { code } });
+    expect(await provisionTeamBranches(organizer)).toEqual({ ok: false, error: "github_provision" });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not call GitHub when there are no confirmed teams", async () => {
+    const fetchImpl = setup({ ...manageData, teams: [] });
+    expect(await provisionTeamBranches(organizer)).toEqual({ ok: true });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
 
 it("shows organizer empty and unavailable states without enabling release", () => {
   const unavailable = renderToStaticMarkup(createElement(GithubBranches, { data: null }));
