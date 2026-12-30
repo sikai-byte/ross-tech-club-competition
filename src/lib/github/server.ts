@@ -70,6 +70,7 @@ export async function provisionTeamBranches(ctx: AuthenticatedContext, teamId?: 
     });
     if (result.error) {
       failed = true;
+      if (result.error.code === "23505") continue;
       break;
     }
     if (!outcome.ok) failed = true;
